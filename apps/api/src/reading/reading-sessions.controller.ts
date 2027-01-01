@@ -14,7 +14,7 @@ export class ReadingSessionsController {
   @Post(':id/pages') visit(@Req() request: AuthenticatedRequest, @Param('id') id: string, @Body() body: { pageNumber: number }) {
     return this.sessions.visit(id, body.pageNumber, request.user.sub);
   }
-  @Post(':id/finish') finish(@Req() request: AuthenticatedRequest, @Param('id') id: string) { return this.sessions.finish(id, profileId); }
+  @Post(':id/finish') finish(@Req() request: AuthenticatedRequest, @Param('id') id: string) { return this.sessions.finish(id, request.user.sub); }
   @Get('daily') daily(
     @Req() request: AuthenticatedRequest,
     @Query('date') date?: string,
@@ -38,6 +38,6 @@ export class ReadingSessionsController {
     return this.sessions.summary(request.user.sub, from ?? '', to ?? '', numberQuery(offset, 0));
   }
   @Get(':id') detail(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
-    return this.sessions.getById(id, profileId);
+    return this.sessions.getById(id, request.user.sub);
   }
 }
