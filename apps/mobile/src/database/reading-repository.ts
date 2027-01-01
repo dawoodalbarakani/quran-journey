@@ -61,9 +61,13 @@ export async function removeReadingBookmark(database: SQLiteDatabase,id: string)
 export async function startReadingSession(database: SQLiteDatabase, editionId: string, pageNumber: number): Promise<string> {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const now = new Date().toISOString();
-  await database.runAsync('INSERT INTO reading_sessions(id,profile_id,edition_id,started_at,start_page,end_page) VALUES(?,?,?,?,?,?)',
-    id,LOCAL_PROFILE_ID,editionId,now,pageNumber,pageNumber);
-  await recordSessionPage(database,id,pageNumber);
+  await database.withTransactionAsync(async () => {
+    await database.runAsync('INSERT INTO reading_sessions(id,profile_id,edition_id,started_at,start_page,end_page) VALUES(?,?,?,?,?,?)',
+      id,LOCAL_PROFILE_ID,editionId,now,pageNumber,pageNumber);
+    await enqueueSyncOperation(database, 'session.start', { id, editionId, startedAt: now, startPage: pageNumber });
+    await database.runAsync('INSERT INTO reading_session_pages(session_id,page_number,visited_at) VALUES(?,?,?) ON CONFLICT(session_id,page_number) DO UPDATE SET visited_at=excluded.visited_at', id,pageNumber,now);
+    await enqueueSyncOperation(database, 'session.page', { sessionId: id, pageNumber, visitedAt: now });
+  });
   return id;
 }
 export async function recordSessionPage(database: SQLiteDatabase,sessionId: string,pageNumber: number): Promise<void> {
@@ -72,10 +76,13 @@ export async function recordSessionPage(database: SQLiteDatabase,sessionId: stri
   await database.withTransactionAsync(async () => {
     await database.runAsync('INSERT INTO reading_session_pages(session_id,page_number,visited_at) VALUES(?,?,?) ON CONFLICT(session_id,page_number) DO UPDATE SET visited_at=excluded.visited_at',sessionId,pageNumber,now);
     await database.runAsync('UPDATE reading_sessions SET end_page=? WHERE id=? AND ended_at IS NULL',pageNumber,sessionId);
+    await enqueueSyncOperation(database, 'session.page', { sessionId, pageNumber, visitedAt: now });
   });
 }
 export async function finishReadingSession(database: SQLiteDatabase,sessionId: string): Promise<void> {
-  await database.runAsync('UPDATE reading_sessions SET ended_at=? WHERE id=? AND ended_at IS NULL',new Date().toISOString(),sessionId);
+  const endedAt = new Date().toISOString();
+  const result = await database.runAsync('UPDATE reading_sessions SET ended_at=? WHERE id=? AND ended_at IS NULL',endedAt,sessionId);
+  if (result.changes > 0) await enqueueSyncOperation(database, 'session.finish', { sessionId, endedAt });
 }
 export function getLocalDateString(date = new Date()): string {
   const year = date.getFullYear();
