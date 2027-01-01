@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { getDailyReadingOverview, type DailyReadingOverview } from '../database/reading-repository';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, layout, spacing } from '../theme/tokens';
 
 export default function HomeScreen() {
@@ -15,7 +15,7 @@ export default function HomeScreen() {
   }, [database]));
   const minutes = Math.floor((overview?.durationMs ?? 0) / 60000);
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.eyebrow}>QURAN JOURNEY</Text>
       <Text style={styles.title}>رِحلة</Text>
       <Text style={styles.subtitle}>رحلتك مع القرآن، خطوةً بعد خطوة.</Text>
@@ -41,13 +41,13 @@ export default function HomeScreen() {
         </Pressable>
       </Link>
       <Text style={styles.note}>يعرض المصحف من مصدره المعتمد عبر محرك Quran.ws، مع حفظ الصفحات التي تفتحها للقراءة دون اتصال.</Text>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
