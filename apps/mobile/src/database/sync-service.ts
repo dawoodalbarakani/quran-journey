@@ -11,11 +11,20 @@ interface RemoteChange {
 }
 interface ChangesResponse { changes: RemoteChange[]; nextCursor: number; }
 export interface ReadingSyncResult { synced: number; rejected: number; pending: number; pulled: number; cursor: number; }
+export interface FailedReadingSyncOperation { id: string; operationType: string; lastError: string | null; attempts: number; createdAt: string; }
+export interface ReadingSyncStatus {
+  pending: number;
+  failed: number;
+  cursor: number;
+  lastSuccessAt: string | null;
+  failedOperations: FailedReadingSyncOperation[];
+}
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
 
 export async function syncPendingReadingChanges(database: SQLiteDatabase): Promise<ReadingSyncResult> {
   if (!API_URL) return { synced: 0, rejected: 0, pending: await countPending(database), pulled: 0, cursor: await readCursor(database) };
+  const profileId = await readSyncProfileId(database);
   let synced = 0;
   let rejected = 0;
   const rows = await database.getAllAsync<OutboxRow>(`SELECT id, operation_type AS operationType, payload_json AS payloadJson, attempts
@@ -25,7 +34,7 @@ export async function syncPendingReadingChanges(database: SQLiteDatabase): Promi
     try {
       const response = await fetch(`${API_URL}/v1/reading/sync/batch`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-profile-id': 'local' },
+        headers: { 'content-type': 'application/json', 'x-profile-id': profileId },
         body: JSON.stringify({ operations }),
       });
       if (!response.ok) throw new Error(`Sync request failed with HTTP ${response.status}.`);
@@ -80,6 +89,9 @@ export async function syncPendingReadingChanges(database: SQLiteDatabase): Promi
     cursor = result.nextCursor;
     if (result.changes.length < 100) break;
   }
+  const lastSuccessAt = new Date().toISOString();
+  await database.runAsync(`INSERT INTO app_metadata(key,value) VALUES('reading_sync_last_success_at',?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value`, lastSuccessAt);
   return { synced, rejected, pending: await countPending(database), pulled, cursor };
 }
 
@@ -127,6 +139,33 @@ async function applyRemoteChanges(database: SQLiteDatabase, changes: RemoteChang
     await database.runAsync(`INSERT INTO app_metadata(key,value) VALUES('reading_sync_cursor',?)
       ON CONFLICT(key) DO UPDATE SET value=excluded.value`, String(nextCursor));
   });
+}
+
+async function readSyncProfileId(database: SQLiteDatabase): Promise<string> {
+  const row = await database.getFirstAsync<{ value: string }>(
+    "SELECT value FROM app_metadata WHERE key='sync_profile_id'",
+  );
+  if (!row?.value) throw new Error('This installation has no sync profile identity.');
+  return row.value;
+}
+
+export async function getReadingSyncStatus(database: SQLiteDatabase): Promise<ReadingSyncStatus> {
+  const [pending, failedRow, cursor, lastSuccess, failedOperations] = await Promise.all([
+    countPending(database),
+    database.getFirstAsync<{ count: number }>("SELECT COUNT(*) AS count FROM sync_outbox WHERE status='failed'"),
+    readCursor(database),
+    database.getFirstAsync<{ value: string }>("SELECT value FROM app_metadata WHERE key='reading_sync_last_success_at'"),
+    database.getAllAsync<FailedReadingSyncOperation>(`SELECT id,operation_type AS operationType,last_error AS lastError,
+      attempts,created_at AS createdAt FROM sync_outbox WHERE status='failed' ORDER BY created_at DESC LIMIT 20`),
+  ]);
+  return { pending, failed: failedRow?.count ?? 0, cursor, lastSuccessAt: lastSuccess?.value ?? null, failedOperations };
+}
+
+export async function retryFailedReadingChanges(database: SQLiteDatabase): Promise<number> {
+  const result = await database.runAsync(
+    "UPDATE sync_outbox SET status='pending',last_error=NULL WHERE status='failed'",
+  );
+  return result.changes;
 }
 
 async function readCursor(database: SQLiteDatabase): Promise<number> {
