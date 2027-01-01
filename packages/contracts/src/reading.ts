@@ -53,3 +53,6 @@ export interface DailyReadingStats {
   pagesRead: number;
   durationMs: number;
 }
+
+export interface ReadingGoals { profileId: string; targetPages: number; targetMinutes: number; updatedAt?: string; }
+export interface SaveReadingGoalsRequest { targetPages: number; targetMinutes: number; }
