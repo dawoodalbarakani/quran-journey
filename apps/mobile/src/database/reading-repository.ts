@@ -114,9 +114,12 @@ export async function saveReadingGoals(database: SQLiteDatabase, input: { target
   if (!Number.isInteger(input.targetPages) || input.targetPages < 1 || input.targetPages > 604) throw new RangeError('targetPages must be between 1 and 604.');
   if (!Number.isInteger(input.targetMinutes) || input.targetMinutes < 1 || input.targetMinutes > 1440) throw new RangeError('targetMinutes must be between 1 and 1440.');
   const updatedAt = new Date().toISOString();
-  await database.runAsync(`INSERT INTO reading_goals(profile_id,target_pages,target_minutes,updated_at) VALUES(?,?,?,?)
-    ON CONFLICT(profile_id) DO UPDATE SET target_pages=excluded.target_pages,target_minutes=excluded.target_minutes,updated_at=excluded.updated_at`,
-    LOCAL_PROFILE_ID,input.targetPages,input.targetMinutes,updatedAt);
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(`INSERT INTO reading_goals(profile_id,target_pages,target_minutes,updated_at) VALUES(?,?,?,?)
+      ON CONFLICT(profile_id) DO UPDATE SET target_pages=excluded.target_pages,target_minutes=excluded.target_minutes,updated_at=excluded.updated_at`,
+      LOCAL_PROFILE_ID,input.targetPages,input.targetMinutes,updatedAt);
+    await enqueueSyncOperation(database, 'goals.save', { ...input, updatedAt });
+  });
   return { ...input, updatedAt };
 }
 
