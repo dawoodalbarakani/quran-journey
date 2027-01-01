@@ -4,7 +4,7 @@ NestJS API backed exclusively by SQLite using better-sqlite3 and Drizzle ORM.
 
 ## Reading API
 
-Reading data is currently partitioned by the `x-profile-id` request header (defaults to `default`). This is a compatibility partition, **not authentication or authorization**. Do not expose these endpoints as a multi-user service until bearer authentication and account ownership are implemented.
+Reading data is partitioned by the authenticated account ID extracted from a verified Bearer access token. The legacy `x-profile-id` header is ignored for authorization.
 
 - `GET /v1/reading/bookmarks` — list saved ayah references.
 - `POST /v1/reading/bookmarks` — create `{ "editionId": "hafs-kfgqpc-1441", "surah": 2, "ayah": 255 }`. Repeated requests return the existing bookmark.
@@ -28,7 +28,7 @@ The API creates its SQLite database at `DATABASE_PATH` (default `./data/quran-jo
 
 ## Offline synchronization
 
-- `POST /v1/reading/sync/batch` accepts 1–100 ordered operations under the `x-profile-id` partition.
+- `POST /v1/reading/sync/batch` accepts 1–100 ordered operations under the authenticated account identity.
 - `GET /v1/reading/sync/changes?after=0&limit=100` returns the next ordered page of accepted changes and a stable profile-scoped cursor.
 - Supported operation types: `bookmark.upsert`, `bookmark.remove`, `progress.save`, `goals.save`, `session.start`, `session.page`, and `session.finish`.
 - Batch operations use stable operation IDs and per-profile receipts for idempotent retries.
@@ -40,7 +40,7 @@ The API creates its SQLite database at `DATABASE_PATH` (default `./data/quran-jo
 - Configure `EXPO_PUBLIC_API_URL` in the mobile environment with the API origin. No APK build workflow is part of this project.
 
 
-## Accounts and authentication (initial backend foundation)
+## Accounts, device sessions, and authentication
 
 - `POST /v1/auth/register` accepts `{ "email", "password", "displayName?" }`. Passwords must be 12–256 characters.
 - `POST /v1/auth/login` accepts email and password.
@@ -51,4 +51,4 @@ The API creates its SQLite database at `DATABASE_PATH` (default `./data/quran-jo
 - Set `JWT_ACCESS_SECRET` to a random secret of at least 32 characters before using account endpoints.
 - Migration `0006_accounts_and_devices` creates account, refresh-token and device registry tables.
 
-**Security boundary:** this is the initial account/authentication foundation only. Existing reading and sync endpoints still accept the legacy `x-profile-id` partition header and have not yet been migrated to authenticated account ownership. Do not treat account registration as enabling secure multi-device synchronization until the next authorization and device-linking phase is complete. Device registry schema exists, but device registration/revocation APIs are not yet exposed.
+Reading, goals, sessions, and sync endpoints require a Bearer access token and derive their data partition from its authenticated account subject. Each login/register creates or updates a device record; refresh tokens are bound to that device. `GET /v1/auth/devices` lists active devices and `DELETE /v1/auth/devices/:id` revokes a device and its refresh sessions. Access tokens are also rejected after their device is revoked. Configure a strong `JWT_ACCESS_SECRET` and apply API rate limiting at the production ingress before public launch. The Expo client stores tokens in SecureStore, rotates refresh tokens automatically, and sends sync requests only after the user explicitly enables local-data synchronization.
