@@ -34,6 +34,14 @@ describe('createDatabase', () => {
     } finally { client.close(); }
   });
 
+  it('creates the ordered sync changes feed and records its migration', () => {
+    const { client } = createDatabase(':memory:');
+    try {
+      expect(client.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'reading_sync_changes'").get()).toBeTruthy();
+      expect(client.prepare("SELECT count(*) AS count FROM schema_migrations WHERE name = '0005_reading_sync_changes'").get()).toMatchObject({ count: 1 });
+    } finally { client.close(); }
+  });
+
   it('supports isolated in-memory databases', () => {
     const { client } = createDatabase(':memory:');
     try {
