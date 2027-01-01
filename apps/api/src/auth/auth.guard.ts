@@ -12,7 +12,7 @@ export class AuthGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const match = request.headers.authorization?.match(/^Bearer\\s+(.+)$/i);
+    const match = request.headers.authorization?.match(/^Bearer\s+(.+)$/i);
     if (!match) throw new UnauthorizedException('Bearer access token is required.');
     request.user = this.auth.verifyAccessToken(match[1]);
     return true;
