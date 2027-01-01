@@ -139,7 +139,8 @@ export class ReadingSessionsService {
   }
 
   daily(profileInput: string, dateInput?: string, offsetInput = 0) {
-    const date = dateValue(dateInput ?? new Date().toISOString().slice(0, 10), 'date');
+    const localToday = new Date(Date.now() - offsetInput * 60_000).toISOString().slice(0, 10);
+    const date = dateValue(dateInput ?? localToday, 'date');
     const result = this.summary(profileInput, date, date, offsetInput);
     return { date, sessions: result.totals.sessions, pagesRead: result.totals.pagesRead, durationMs: result.totals.durationMs };
   }
