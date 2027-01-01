@@ -1,41 +1,43 @@
-import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard';
 import { ReadingSessionsService } from './reading-sessions.service';
 
 const numberQuery = (value: string | undefined, fallback: number) => value === undefined ? fallback : Number(value);
 
 @Controller('reading/sessions')
+@UseGuards(AuthGuard)
 export class ReadingSessionsController {
   constructor(private readonly sessions: ReadingSessionsService) {}
-  @Post() start(@Headers('x-profile-id') profileId = 'default', @Body() body: { editionId: string; pageNumber: number }) {
-    return this.sessions.start(profileId, body.editionId, body.pageNumber);
+  @Post() start(@Req() request: AuthenticatedRequest, @Body() body: { editionId: string; pageNumber: number }) {
+    return this.sessions.start(request.user.sub, body.editionId, body.pageNumber);
   }
-  @Post(':id/pages') visit(@Headers('x-profile-id') profileId = 'default', @Param('id') id: string, @Body() body: { pageNumber: number }) {
-    return this.sessions.visit(id, body.pageNumber, profileId);
+  @Post(':id/pages') visit(@Req() request: AuthenticatedRequest, @Param('id') id: string, @Body() body: { pageNumber: number }) {
+    return this.sessions.visit(id, body.pageNumber, request.user.sub);
   }
-  @Post(':id/finish') finish(@Headers('x-profile-id') profileId = 'default', @Param('id') id: string) { return this.sessions.finish(id, profileId); }
+  @Post(':id/finish') finish(@Req() request: AuthenticatedRequest, @Param('id') id: string) { return this.sessions.finish(id, profileId); }
   @Get('daily') daily(
-    @Headers('x-profile-id') profileId = 'default',
+    @Req() request: AuthenticatedRequest,
     @Query('date') date?: string,
     @Query('timezoneOffsetMinutes') offset?: string,
-  ) { return this.sessions.daily(profileId, date, numberQuery(offset, 0)); }
+  ) { return this.sessions.daily(request.user.sub, date, numberQuery(offset, 0)); }
   @Get('history') history(
-    @Headers('x-profile-id') profileId = 'default',
+    @Req() request: AuthenticatedRequest,
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('timezoneOffsetMinutes') offset?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.sessions.history(profileId, from ?? '', to ?? '', numberQuery(offset, 0), numberQuery(limit, 50));
+    return this.sessions.history(request.user.sub, from ?? '', to ?? '', numberQuery(offset, 0), numberQuery(limit, 50));
   }
   @Get('summary') summary(
-    @Headers('x-profile-id') profileId = 'default',
+    @Req() request: AuthenticatedRequest,
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('timezoneOffsetMinutes') offset?: string,
   ) {
-    return this.sessions.summary(profileId, from ?? '', to ?? '', numberQuery(offset, 0));
+    return this.sessions.summary(request.user.sub, from ?? '', to ?? '', numberQuery(offset, 0));
   }
-  @Get(':id') detail(@Headers('x-profile-id') profileId = 'default', @Param('id') id: string) {
+  @Get(':id') detail(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
     return this.sessions.getById(id, profileId);
   }
 }
