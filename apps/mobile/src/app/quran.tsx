@@ -6,7 +6,7 @@ import { colors, spacing } from '../theme/tokens';
 import { QURAN_ENGINE } from '../quran/engine-config';
 import { getLocalQuranPageUri } from '../quran/page-storage';
 
-type SelectedAyah = { surah: number; ayah: number } | null;
+type SelectedAyah = { editionId: typeof QURAN_ENGINE.mushafId; surah: number; ayah: number } | null;
 
 export default function QuranScreen() {
   const [pageNumber, setPageNumber] = useState(1);
@@ -82,7 +82,7 @@ export default function QuranScreen() {
             labelLanguage="ar"
             selectionEnabled
             zoomEnabled
-            onWordTap={({ word }) => setSelectedAyah({ surah: word.surah, ayah: word.ayah })}
+            onWordTap={({ word }) => setSelectedAyah({ editionId: QURAN_ENGINE.mushafId, surah: word.surah, ayah: word.ayah })}
             onSwipe={({ pages }) => movePage(pages)}
             onError={({ message }) => setError(message)}
           />
