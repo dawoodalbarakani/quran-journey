@@ -27,3 +27,29 @@ export interface SaveReadingProgressRequest {
   surah?: number | null;
   ayah?: number | null;
 }
+
+export interface ReadingSession {
+  id: string;
+  profileId: string;
+  editionId: string;
+  startedAt: string;
+  endedAt: string | null;
+  startPage: number;
+  endPage: number;
+}
+
+export interface StartReadingSessionRequest {
+  editionId: string;
+  pageNumber: number;
+}
+
+export interface RecordReadingSessionPageRequest {
+  pageNumber: number;
+}
+
+export interface DailyReadingStats {
+  date: string;
+  sessions: number;
+  pagesRead: number;
+  durationMs: number;
+}
