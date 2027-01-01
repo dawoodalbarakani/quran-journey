@@ -14,6 +14,17 @@ Reading data is scoped by the `x-profile-id` request header (defaults to `defaul
 
 The API persists edition-aware references and reading positions only; it does not duplicate Quran text. The page range is bounded to the 604-page pinned Madinah Mushaf.
 
+### Reading sessions and daily statistics
+
+Session mutations are scoped to the same `x-profile-id` header:
+
+- `POST /v1/reading/sessions` — start with `{ "editionId": "hafs-kfgqpc-1441", "pageNumber": 1 }`.
+- `POST /v1/reading/sessions/:id/pages` — record a visited page with `{ "pageNumber": 2 }`. Each session counts each page once.
+- `POST /v1/reading/sessions/:id/finish` — finish an active session.
+- `GET /v1/reading/sessions/daily` — return today's completed session count, distinct pages visited per session, and elapsed duration in milliseconds. An optional `?date=YYYY-MM-DD` selects another day.
+
+The mobile app currently records sessions locally in SQLite for offline use. These API endpoints are available for a future sync layer; local sessions are not automatically uploaded.
+
 ## Database
 
 The API creates its SQLite database at `DATABASE_PATH` (default `./data/quran-journey.sqlite`). Startup migrations are transactional and idempotent. Use `:memory:` only for isolated tests.
