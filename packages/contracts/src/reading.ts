@@ -56,3 +56,15 @@ export interface DailyReadingStats {
 
 export interface ReadingGoals { profileId: string; targetPages: number; targetMinutes: number; updatedAt?: string; }
 export interface SaveReadingGoalsRequest { targetPages: number; targetMinutes: number; }
+
+export interface ReadingSyncOperation {
+  operationId: string;
+  type: 'bookmark.upsert' | 'bookmark.remove' | 'progress.save' | 'session.start' | 'session.page' | 'session.finish';
+  payload: Record<string, unknown>;
+}
+export interface ReadingSyncBatchRequest { operations: ReadingSyncOperation[]; }
+export interface ReadingSyncBatchResponse {
+  applied: string[];
+  duplicates: string[];
+  rejected: Array<{ operationId: string; message: string }>;
+}
