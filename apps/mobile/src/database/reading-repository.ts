@@ -92,3 +92,11 @@ export async function listReadingBookmarks(database: SQLiteDatabase): Promise<Lo
     FROM reading_bookmarks WHERE profile_id = ? ORDER BY created_at DESC, id DESC
   `, LOCAL_PROFILE_ID);
 }
+
+export async function removeReadingBookmark(database: SQLiteDatabase, id: string): Promise<void> {
+  await database.runAsync(
+    'DELETE FROM reading_bookmarks WHERE profile_id = ? AND id = ?',
+    LOCAL_PROFILE_ID,
+    id,
+  );
+}
