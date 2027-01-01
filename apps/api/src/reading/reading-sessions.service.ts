@@ -23,7 +23,7 @@ export class ReadingSessionsService {
     const startedAt = new Date().toISOString();
     this.client.prepare(`INSERT INTO reading_sessions(id,profile_id,edition_id,started_at,start_page,end_page)
       VALUES(?,?,?,?,?,?)`).run(id, profileId, editionId, startedAt, pageNumber, pageNumber);
-    this.visit(id, pageNumber);
+    this.visit(id, pageNumber, profileId);
     return { id, profileId, editionId, startedAt, startPage: pageNumber, endPage: pageNumber };
   }
 
