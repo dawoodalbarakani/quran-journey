@@ -44,7 +44,10 @@ export class ReadingSyncService {
      } else if (type === 'session.finish') {
       this.client.prepare('UPDATE reading_sessions SET ended_at=? WHERE id=? AND profile_id=? AND ended_at IS NULL').run(text(p.endedAt,'session.endedAt'),text(p.sessionId,'session.id'),profile);
      } else throw new BadRequestException('Unsupported sync operation type.');
-     this.client.prepare('INSERT INTO sync_operations(id,profile_id,operation_id,operation_type,applied_at) VALUES(?,?,?,?,?)').run(randomUUID(),profile,opId,type,new Date().toISOString());
+     const appliedAt = new Date().toISOString();
+     this.client.prepare('INSERT INTO sync_operations(id,profile_id,operation_id,operation_type,applied_at) VALUES(?,?,?,?,?)').run(randomUUID(),profile,opId,type,appliedAt);
+     this.client.prepare('INSERT INTO reading_sync_changes(profile_id,operation_id,operation_type,payload_json,created_at) VALUES(?,?,?,?,?)')
+      .run(profile,opId,type,JSON.stringify(p),appliedAt);
      applied.push(opId);
     } catch (error) {
      if (error instanceof BadRequestException) { rejected.push({operationId:typeof op?.operationId === 'string' ? op.operationId : 'unknown',message:error.message}); continue; }
@@ -53,5 +56,20 @@ export class ReadingSyncService {
    }
   })();
   return {applied,duplicates,rejected};
+ }
+
+ getChanges(profileInput: string, afterInput: number, limitInput = 50) {
+  const profile = text(profileInput, 'profileId');
+  if (!Number.isSafeInteger(afterInput) || afterInput < 0) throw new BadRequestException('after must be a non-negative safe integer.');
+  if (!Number.isInteger(limitInput) || limitInput < 1 || limitInput > 100) throw new BadRequestException('limit must be between 1 and 100.');
+  const rows = this.client.prepare(`SELECT cursor, operation_id AS operationId, operation_type AS type,
+    payload_json AS payloadJson, created_at AS createdAt FROM reading_sync_changes
+    WHERE profile_id=? AND cursor>? ORDER BY cursor ASC LIMIT ?`).all(profile,afterInput,limitInput) as Array<{
+      cursor:number; operationId:string; type:string; payloadJson:string; createdAt:string;
+    }>;
+  return {
+   changes: rows.map(row => ({cursor:row.cursor,operationId:row.operationId,type:row.type,payload:JSON.parse(row.payloadJson) as Record<string,unknown>,createdAt:row.createdAt})),
+   nextCursor: rows.length ? rows[rows.length - 1].cursor : afterInput,
+  };
  }
 }
