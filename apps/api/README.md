@@ -23,7 +23,7 @@ Session mutations are scoped to the same `x-profile-id` header:
 - `POST /v1/reading/sessions/:id/finish` — finish an active session.
 - `GET /v1/reading/sessions/daily` — return today's completed session count, distinct pages visited per session, and elapsed duration in milliseconds. An optional `?date=YYYY-MM-DD` selects another day.
 
-The mobile app currently records sessions locally in SQLite for offline use. These API endpoints are available for a future sync layer; local sessions are not automatically uploaded.
+The mobile app records sessions locally first and queues lifecycle events for background synchronization when `EXPO_PUBLIC_API_URL` is configured.
 
 ### Daily reading goals
 
@@ -36,3 +36,13 @@ The mobile app stores goals locally in SQLite. Goal progress and reading streaks
 ## Database
 
 The API creates its SQLite database at `DATABASE_PATH` (default `./data/quran-journey.sqlite`). Startup migrations are transactional and idempotent. Use `:memory:` only for isolated tests.
+
+### Offline synchronization
+
+- `POST /v1/reading/sync/batch` accepts 1–100 ordered operations under the `x-profile-id` partition.
+- Supported operations: `bookmark.upsert`, `bookmark.remove`, `progress.save`, `session.start`, `session.page`, and `session.finish`.
+- Every operation includes a stable `operationId`; the API stores a per-profile receipt so retries are idempotent.
+- Progress uses last-write-wins based on the client's ISO-8601 `updatedAt` timestamp. Bookmark removals use the natural key (edition, surah, ayah), so they work across devices with different local IDs.
+- Each item is validated independently. The response separates `applied`, `duplicates`, and `rejected` operation IDs.
+- Configure `EXPO_PUBLIC_API_URL` in the mobile build environment with the API origin (for example, `https://api.example.com`). The mobile worker retries pending operations on app resume and periodically while active.
+- The current `x-profile-id` value is a profile partition only, not authentication. Do not expose this sync API to untrusted clients as an authenticated multi-user service until account authentication and authorization are implemented.
