@@ -55,7 +55,7 @@ export async function removeReadingBookmark(database: SQLiteDatabase,id: string)
   if (!bookmark) return;
   await database.withTransactionAsync(async () => {
     await database.runAsync('DELETE FROM reading_bookmarks WHERE profile_id=? AND id=?',LOCAL_PROFILE_ID,id);
-    await enqueueSyncOperation(database, 'bookmark.remove', { id });
+    await enqueueSyncOperation(database, 'bookmark.remove', { id, editionId: bookmark.editionId, surah: bookmark.surah, ayah: bookmark.ayah });
   });
 }
 export async function startReadingSession(database: SQLiteDatabase, editionId: string, pageNumber: number): Promise<string> {
@@ -81,8 +81,10 @@ export async function recordSessionPage(database: SQLiteDatabase,sessionId: stri
 }
 export async function finishReadingSession(database: SQLiteDatabase,sessionId: string): Promise<void> {
   const endedAt = new Date().toISOString();
-  const result = await database.runAsync('UPDATE reading_sessions SET ended_at=? WHERE id=? AND ended_at IS NULL',endedAt,sessionId);
-  if (result.changes > 0) await enqueueSyncOperation(database, 'session.finish', { sessionId, endedAt });
+  await database.withTransactionAsync(async () => {
+    const result = await database.runAsync('UPDATE reading_sessions SET ended_at=? WHERE id=? AND ended_at IS NULL',endedAt,sessionId);
+    if (result.changes > 0) await enqueueSyncOperation(database, 'session.finish', { sessionId, endedAt });
+  });
 }
 export function getLocalDateString(date = new Date()): string {
   const year = date.getFullYear();
