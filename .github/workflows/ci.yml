@@ -41,4 +41,5 @@ jobs:
           node-version: 22.13.1
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm --filter @quran-journey/mobile exec expo install --check
+      - run: pnpm --filter @quran-journey/mobile exec expo prebuild --platform android --no-install --clean
       - run: pnpm --filter @quran-journey/mobile typecheck
