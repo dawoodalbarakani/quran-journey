@@ -12,9 +12,9 @@ describe('ReadingSessionsService', () => {
 
   it('tracks distinct pages and reports completed daily sessions', () => {
     const session = service.start('profile-a', 'hafs-kfgqpc-1441', 10);
+    service.visit(session.id, 11, 'profile-a');
     service.visit(session.id, 11);
-    service.visit(session.id, 11);
-    service.finish(session.id);
+    service.finish(session.id, 'profile-a');
     expect(service.daily('profile-a')).toMatchObject({ sessions: 1, pagesRead: 2 });
     expect(service.daily('profile-b')).toMatchObject({ sessions: 0, pagesRead: 0, durationMs: 0 });
   });
