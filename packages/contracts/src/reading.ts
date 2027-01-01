@@ -59,7 +59,7 @@ export interface SaveReadingGoalsRequest { targetPages: number; targetMinutes: n
 
 export interface ReadingSyncOperation {
   operationId: string;
-  type: 'bookmark.upsert' | 'bookmark.remove' | 'progress.save' | 'session.start' | 'session.page' | 'session.finish';
+  type: 'bookmark.upsert' | 'bookmark.remove' | 'progress.save' | 'goals.save' | 'session.start' | 'session.page' | 'session.finish';
   payload: Record<string, unknown>;
 }
 export interface ReadingSyncBatchRequest { operations: ReadingSyncOperation[]; }
