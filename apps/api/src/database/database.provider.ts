@@ -43,19 +43,40 @@ const SYNC_MIGRATION = `
   );
   CREATE INDEX IF NOT EXISTS sync_operations_profile_applied ON sync_operations(profile_id, applied_at DESC);
 `;
-
 const SYNC_CHANGES_MIGRATION = `
   CREATE TABLE IF NOT EXISTS reading_sync_changes (
-    cursor INTEGER PRIMARY KEY AUTOINCREMENT,
-    profile_id TEXT NOT NULL,
-    operation_id TEXT NOT NULL,
-    operation_type TEXT NOT NULL,
-    payload_json TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    UNIQUE(profile_id, operation_id)
+    cursor INTEGER PRIMARY KEY AUTOINCREMENT, profile_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL, operation_type TEXT NOT NULL, payload_json TEXT NOT NULL,
+    created_at TEXT NOT NULL, UNIQUE(profile_id, operation_id)
   );
-  CREATE INDEX IF NOT EXISTS reading_sync_changes_profile_cursor
-    ON reading_sync_changes(profile_id, cursor);
+  CREATE INDEX IF NOT EXISTS reading_sync_changes_profile_cursor ON reading_sync_changes(profile_id, cursor);
+`;
+const GOALS_MIGRATION = `
+  CREATE TABLE IF NOT EXISTS reading_goals (
+    profile_id TEXT PRIMARY KEY NOT NULL,
+    target_pages INTEGER NOT NULL DEFAULT 5 CHECK(target_pages BETWEEN 1 AND 604),
+    target_minutes INTEGER NOT NULL DEFAULT 15 CHECK(target_minutes BETWEEN 1 AND 1440),
+    updated_at TEXT NOT NULL
+  );
+`;
+const AUTH_MIGRATION = `
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    display_name TEXT NOT NULL, password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS auth_refresh_tokens (
+    id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, created_at TEXT NOT NULL,
+    revoked_at TEXT, replaced_by TEXT
+  );
+  CREATE INDEX IF NOT EXISTS auth_refresh_tokens_user ON auth_refresh_tokens(user_id, expires_at);
+  CREATE TABLE IF NOT EXISTS user_devices (
+    id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    device_name TEXT NOT NULL, platform TEXT NOT NULL, created_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL, revoked_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS user_devices_user ON user_devices(user_id, last_seen_at DESC);
 `;
 
 function migrate(client: Database.Database): void {
@@ -75,6 +96,7 @@ function migrate(client: Database.Database): void {
   apply('0003_reading_goals', GOALS_MIGRATION);
   apply('0004_reading_sync', SYNC_MIGRATION);
   apply('0005_reading_sync_changes', SYNC_CHANGES_MIGRATION);
+  apply('0006_accounts_and_devices', AUTH_MIGRATION);
 }
 
 export function createDatabase(databasePath = process.env.DATABASE_PATH ?? './data/quran-journey.sqlite'): DatabaseHandle {
@@ -87,12 +109,3 @@ export function createDatabase(databasePath = process.env.DATABASE_PATH ?? './da
   migrate(client);
   return { client, db: drizzle(client) };
 }
-
-const GOALS_MIGRATION = `
-  CREATE TABLE IF NOT EXISTS reading_goals (
-    profile_id TEXT PRIMARY KEY NOT NULL,
-    target_pages INTEGER NOT NULL DEFAULT 5 CHECK(target_pages BETWEEN 1 AND 604),
-    target_minutes INTEGER NOT NULL DEFAULT 15 CHECK(target_minutes BETWEEN 1 AND 1440),
-    updated_at TEXT NOT NULL
-  );
-`;
