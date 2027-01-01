@@ -114,8 +114,11 @@ export async function authenticatedFetch(path: string, init: RequestInit = {}): 
 export async function setReadingSyncEnabled(enabled: boolean): Promise<void> {
   await SecureStore.setItemAsync(SYNC_KEY, enabled ? 'true' : 'false');
 }
+export async function getReadingSyncConsent(): Promise<boolean> {
+  return (await SecureStore.getItemAsync(SYNC_KEY)) === 'true';
+}
 export async function isReadingSyncEnabled(): Promise<boolean> {
-  return (await SecureStore.getItemAsync(SYNC_KEY)) === 'true' && Boolean(await getStoredAuthSession());
+  return (await getReadingSyncConsent()) && Boolean(await getStoredAuthSession());
 }
 export async function signOut(): Promise<void> {
   const session = await getStoredAuthSession();
