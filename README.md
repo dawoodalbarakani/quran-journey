@@ -63,3 +63,22 @@ docs/
 سيتم تثبيت إصدارات SDK والحزم بعد إنشاء الهيكل وتشغيل فحوص التوافق الرسمية، بدلاً من تخمين أرقام الإصدارات في ملفات التأسيس.
 
 راجع [نظرة المعمارية](docs/architecture/overview.md) و[قرارات التقنية](docs/decisions/ADR-0001-technology-stack.md).
+
+
+## Reading goals, calendar and history
+
+تُحفظ جلسات القراءة محلياً أولاً على الهاتف، ويُحتسب الإنجاز من الجلسات المكتملة فقط. يعتمد التقويم في التطبيق على التاريخ المحلي للجهاز، بينما تقبل واجهة API فارق التوقيت المرسل من العميل حتى تتطابق حدود اليوم مع تقويم المستخدم.
+
+### Reading sessions API
+
+All endpoints accept the optional `x-profile-id` header (default: `default`). This is a profile partition key, **not authentication**.
+
+- `POST /v1/reading/sessions` — start a session with `editionId` and `pageNumber`.
+- `POST /v1/reading/sessions/:id/pages` — record a visited page.
+- `POST /v1/reading/sessions/:id/finish` — complete a session.
+- `GET /v1/reading/sessions/daily?date=YYYY-MM-DD&timezoneOffsetMinutes=N` — daily totals.
+- `GET /v1/reading/sessions/history?from=YYYY-MM-DD&to=YYYY-MM-DD&timezoneOffsetMinutes=N&limit=50` — completed session history with unique visited pages.
+- `GET /v1/reading/sessions/summary?from=YYYY-MM-DD&to=YYYY-MM-DD&timezoneOffsetMinutes=N` — per-day and aggregate totals.
+- `GET /v1/reading/sessions/:id` — profile-scoped session detail and visited pages.
+
+`timezoneOffsetMinutes` uses the JavaScript `Date.getTimezoneOffset()` convention (UTC minus local time), bounded to ±840 minutes. History limits are bounded to 1–100 sessions. The mobile app's calendar and history are currently read from on-device SQLite and remain available offline; API endpoints are ready for a later explicit sync implementation.
