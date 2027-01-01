@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link, useFocusEffect } from 'expo-router';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, spacing } from '../theme/tokens';
-import { getStoredAuthSession, isAuthConfigured, setReadingSyncEnabled, signIn, signOut, type AuthSession } from '../auth/auth-service';
+import { getReadingSyncConsent, getStoredAuthSession, isAuthConfigured, setReadingSyncEnabled, signIn, signOut, type AuthSession } from '../auth/auth-service';
 
 export default function AccountScreen() {
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -16,7 +16,9 @@ export default function AccountScreen() {
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    getStoredAuthSession().then((value) => { if (active) setSession(value); });
+    Promise.all([getStoredAuthSession(), getReadingSyncConsent()]).then(([value, consent]) => {
+      if (active) { setSession(value); setSyncConsent(consent); }
+    });
     return () => { active = false; };
   }, []));
 
