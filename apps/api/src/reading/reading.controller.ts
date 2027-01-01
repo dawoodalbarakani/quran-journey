@@ -1,46 +1,48 @@
 import {
-  Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, Post, Put,
+  Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Req, UseGuards,
 } from '@nestjs/common';
+import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard';
 import { ReadingService } from './reading.service';
 import type { AddBookmarkInput, SaveProgressInput } from './reading.types';
 
 @Controller('reading')
+@UseGuards(AuthGuard)
 export class ReadingController {
   constructor(private readonly reading: ReadingService) {}
 
   @Get('bookmarks')
-  listBookmarks(@Headers('x-profile-id') profileId = 'default') {
-    return this.reading.listBookmarks(profileId);
+  listBookmarks(@Req() request: AuthenticatedRequest) {
+    return this.reading.listBookmarks(request.user.sub);
   }
 
   @Post('bookmarks')
   createBookmark(
-    @Headers('x-profile-id') profileId = 'default',
+    @Req() request: AuthenticatedRequest,
     @Body() body: Omit<AddBookmarkInput, 'profileId'>,
   ) {
-    return this.reading.addBookmark({ ...body, profileId });
+    return this.reading.addBookmark({ ...body, profileId: request.user.sub });
   }
 
   @Delete('bookmarks/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  removeBookmark(@Headers('x-profile-id') profileId = 'default', @Param('id') id: string): void {
-    this.reading.removeBookmark(profileId, id);
+  removeBookmark(@Req() request: AuthenticatedRequest, @Param('id') id: string): void {
+    this.reading.removeBookmark(request.user.sub, id);
   }
 
   @Get('progress/:editionId')
   getProgress(
-    @Headers('x-profile-id') profileId = 'default',
+    @Req() request: AuthenticatedRequest,
     @Param('editionId') editionId: string,
   ) {
-    return this.reading.getProgress(profileId, editionId);
+    return this.reading.getProgress(request.user.sub, editionId);
   }
 
   @Put('progress/:editionId')
   saveProgress(
-    @Headers('x-profile-id') profileId = 'default',
+    @Req() request: AuthenticatedRequest,
     @Param('editionId') editionId: string,
     @Body() body: Omit<SaveProgressInput, 'profileId' | 'editionId'>,
   ) {
-    return this.reading.saveProgress({ ...body, profileId, editionId });
+    return this.reading.saveProgress({ ...body, profileId: request.user.sub, editionId });
   }
 }
