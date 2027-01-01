@@ -21,7 +21,7 @@ export class ReadingSyncService {
       this.client.prepare('INSERT INTO reading_bookmarks(id,profile_id,edition_id,surah,ayah,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(profile_id,edition_id,surah,ayah) DO NOTHING')
        .run(text(p.id,'bookmark.id'),profile,text(p.editionId,'bookmark.editionId'),integer(p.surah,1,114,'bookmark.surah'),integer(p.ayah,1,286,'bookmark.ayah'),text(p.createdAt,'bookmark.createdAt'));
      } else if (type === 'bookmark.remove') {
-      this.client.prepare('DELETE FROM reading_bookmarks WHERE profile_id=? AND id=?').run(profile,text(p.id,'bookmark.id'));
+      this.client.prepare('DELETE FROM reading_bookmarks WHERE profile_id=? AND edition_id=? AND surah=? AND ayah=?').run(profile,text(p.editionId,'bookmark.editionId'),integer(p.surah,1,114,'bookmark.surah'),integer(p.ayah,1,286,'bookmark.ayah'));
      } else if (type === 'progress.save') {
       const surah = p.surah == null ? null : integer(p.surah,1,114,'progress.surah'), ayah = p.ayah == null ? null : integer(p.ayah,1,286,'progress.ayah');
       if ((surah === null) !== (ayah === null)) throw new BadRequestException('surah and ayah must be provided together.');
