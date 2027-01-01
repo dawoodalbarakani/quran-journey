@@ -1,84 +1,52 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
-
-type SyncOperation =
-  | { operationId: string; type: 'bookmark.upsert'; payload: { id: string; editionId: string; surah: number; ayah: number; createdAt: string } }
-  | { operationId: string; type: 'bookmark.remove'; payload: { id: string } }
-  | { operationId: string; type: 'progress.save'; payload: { editionId: string; pageNumber: number; surah?: number | null; ayah?: number | null; updatedAt: string } };
-
-const text = (value: unknown, field: string): string => {
-  if (typeof value !== 'string' || !value.trim() || value.length > 128) throw new BadRequestException(`${field} is invalid.`);
-  return value.trim();
-};
-const integer = (value: unknown, min: number, max: number, field: string): number => {
-  if (!Number.isInteger(value) || (value as number) < min || (value as number) > max) throw new BadRequestException(`${field} is invalid.`);
-  return value as number;
-};
-
+type SyncOperation = { operationId: string; type: string; payload: Record<string, unknown> };
+const text = (v: unknown, f: string): string => { if (typeof v !== 'string' || !v.trim() || v.length > 128) throw new BadRequestException(`${f} is invalid.`); return v.trim(); };
+const integer = (v: unknown, min: number, max: number, f: string): number => { if (!Number.isInteger(v) || (v as number) < min || (v as number) > max) throw new BadRequestException(`${f} is invalid.`); return v as number; };
 @Injectable()
 export class ReadingSyncService {
-  constructor(private readonly client: Database.Database) {}
-
-  applyBatch(profileInput: string, operationsInput: unknown) {
-    const profileId = text(profileInput, 'profileId');
-    if (!Array.isArray(operationsInput) || operationsInput.length < 1 || operationsInput.length > 100) {
-      throw new BadRequestException('operations must contain between 1 and 100 items.');
+ constructor(private readonly client: Database.Database) {}
+ applyBatch(profileInput: string, input: unknown) {
+  const profile = text(profileInput, 'profileId');
+  if (!Array.isArray(input) || input.length < 1 || input.length > 100) throw new BadRequestException('operations must contain between 1 and 100 items.');
+  const applied: string[] = [], duplicates: string[] = [], rejected: Array<{operationId:string;message:string}> = [];
+  this.client.transaction(() => {
+   for (const op of input as SyncOperation[]) {
+    try {
+     const opId = text(op?.operationId, 'operationId'), type = text(op?.type, 'type'), p = op?.payload;
+     if (!p || typeof p !== 'object' || Array.isArray(p)) throw new BadRequestException('payload is invalid.');
+     if (this.client.prepare('SELECT 1 FROM sync_operations WHERE profile_id=? AND operation_id=?').get(profile, opId)) { duplicates.push(opId); continue; }
+     if (type === 'bookmark.upsert') {
+      this.client.prepare('INSERT INTO reading_bookmarks(id,profile_id,edition_id,surah,ayah,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(profile_id,edition_id,surah,ayah) DO NOTHING')
+       .run(text(p.id,'bookmark.id'),profile,text(p.editionId,'bookmark.editionId'),integer(p.surah,1,114,'bookmark.surah'),integer(p.ayah,1,286,'bookmark.ayah'),text(p.createdAt,'bookmark.createdAt'));
+     } else if (type === 'bookmark.remove') {
+      this.client.prepare('DELETE FROM reading_bookmarks WHERE profile_id=? AND id=?').run(profile,text(p.id,'bookmark.id'));
+     } else if (type === 'progress.save') {
+      const surah = p.surah == null ? null : integer(p.surah,1,114,'progress.surah'), ayah = p.ayah == null ? null : integer(p.ayah,1,286,'progress.ayah');
+      if ((surah === null) !== (ayah === null)) throw new BadRequestException('surah and ayah must be provided together.');
+      this.client.prepare(`INSERT INTO reading_progress(profile_id,edition_id,page_number,surah,ayah,updated_at) VALUES(?,?,?,?,?,?)
+       ON CONFLICT(profile_id,edition_id) DO UPDATE SET page_number=excluded.page_number,surah=excluded.surah,ayah=excluded.ayah,updated_at=excluded.updated_at WHERE excluded.updated_at >= reading_progress.updated_at`)
+       .run(profile,text(p.editionId,'progress.editionId'),integer(p.pageNumber,1,604,'progress.pageNumber'),surah,ayah,text(p.updatedAt,'progress.updatedAt'));
+     } else if (type === 'session.start') {
+      this.client.prepare('INSERT INTO reading_sessions(id,profile_id,edition_id,started_at,start_page,end_page) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
+       .run(text(p.id,'session.id'),profile,text(p.editionId,'session.editionId'),text(p.startedAt,'session.startedAt'),integer(p.startPage,1,604,'session.startPage'),integer(p.startPage,1,604,'session.startPage'));
+     } else if (type === 'session.page') {
+      const id = text(p.sessionId,'session.id'), page = integer(p.pageNumber,1,604,'session.pageNumber');
+      if (!this.client.prepare('SELECT 1 FROM reading_sessions WHERE id=? AND profile_id=?').get(id,profile)) throw new BadRequestException('Session does not exist for this profile.');
+      this.client.prepare('INSERT INTO reading_session_pages(session_id,page_number,visited_at) VALUES(?,?,?) ON CONFLICT(session_id,page_number) DO UPDATE SET visited_at=excluded.visited_at').run(id,page,text(p.visitedAt,'session.visitedAt'));
+      this.client.prepare('UPDATE reading_sessions SET end_page=? WHERE id=? AND profile_id=?').run(page,id,profile);
+     } else if (type === 'session.finish') {
+      this.client.prepare('UPDATE reading_sessions SET ended_at=? WHERE id=? AND profile_id=? AND ended_at IS NULL').run(text(p.endedAt,'session.endedAt'),text(p.sessionId,'session.id'),profile);
+     } else throw new BadRequestException('Unsupported sync operation type.');
+     this.client.prepare('INSERT INTO sync_operations(id,profile_id,operation_id,operation_type,applied_at) VALUES(?,?,?,?,?)').run(randomUUID(),profile,opId,type,new Date().toISOString());
+     applied.push(opId);
+    } catch (error) {
+     if (error instanceof BadRequestException) { rejected.push({operationId:typeof op?.operationId === 'string' ? op.operationId : 'unknown',message:error.message}); continue; }
+     throw error;
     }
-    const operations = operationsInput as SyncOperation[];
-    const applied: string[] = [];
-    const duplicates: string[] = [];
-    const rejected: Array<{ operationId: string; message: string }> = [];
-    const run = this.client.transaction(() => {
-      for (const operation of operations) {
-        try {
-          const operationId = text(operation?.operationId, 'operationId');
-          const type = operation?.type;
-          const payload = operation?.payload;
-          if (this.client.prepare('SELECT 1 FROM sync_operations WHERE profile_id=? AND operation_id=?').get(profileId, operationId)) {
-            duplicates.push(operationId);
-            continue;
-          }
-          if (type === 'bookmark.upsert') {
-            const id = text(payload?.id, 'bookmark.id');
-            const editionId = text(payload?.editionId, 'bookmark.editionId');
-            const surah = integer(payload?.surah, 1, 114, 'bookmark.surah');
-            const ayah = integer(payload?.ayah, 1, 286, 'bookmark.ayah');
-            const createdAt = text(payload?.createdAt, 'bookmark.createdAt');
-            this.client.prepare(`INSERT INTO reading_bookmarks(id,profile_id,edition_id,surah,ayah,created_at)
-              VALUES(?,?,?,?,?,?) ON CONFLICT(profile_id,edition_id,surah,ayah) DO NOTHING`)
-              .run(id, profileId, editionId, surah, ayah, createdAt);
-          } else if (type === 'bookmark.remove') {
-            this.client.prepare('DELETE FROM reading_bookmarks WHERE profile_id=? AND id=?').run(profileId, text(payload?.id, 'bookmark.id'));
-          } else if (type === 'progress.save') {
-            const editionId = text(payload?.editionId, 'progress.editionId');
-            const pageNumber = integer(payload?.pageNumber, 1, 604, 'progress.pageNumber');
-            const surah = payload?.surah == null ? null : integer(payload.surah, 1, 114, 'progress.surah');
-            const ayah = payload?.ayah == null ? null : integer(payload.ayah, 1, 286, 'progress.ayah');
-            if ((surah === null) !== (ayah === null)) throw new BadRequestException('surah and ayah must be provided together.');
-            const updatedAt = text(payload?.updatedAt, 'progress.updatedAt');
-            this.client.prepare(`INSERT INTO reading_progress(profile_id,edition_id,page_number,surah,ayah,updated_at)
-              VALUES(?,?,?,?,?,?) ON CONFLICT(profile_id,edition_id) DO UPDATE SET
-              page_number=excluded.page_number,surah=excluded.surah,ayah=excluded.ayah,updated_at=excluded.updated_at
-              WHERE excluded.updated_at >= reading_progress.updated_at`)
-              .run(profileId, editionId, pageNumber, surah, ayah, updatedAt);
-          } else {
-            throw new BadRequestException('Unsupported sync operation type.');
-          }
-          this.client.prepare('INSERT INTO sync_operations(id,profile_id,operation_id,operation_type,applied_at) VALUES(?,?,?,?,?)')
-            .run(randomUUID(), profileId, operationId, type, new Date().toISOString());
-          applied.push(operationId);
-        } catch (error) {
-          if (error instanceof BadRequestException) {
-            const id = typeof operation?.operationId === 'string' ? operation.operationId : 'unknown';
-            rejected.push({ operationId: id, message: error.message });
-            continue;
-          }
-          throw error;
-        }
-      }
-    });
-    run();
-    return { applied, duplicates, rejected };
-  }
+   }
+  })();
+  return {applied,duplicates,rejected};
+ }
 }
