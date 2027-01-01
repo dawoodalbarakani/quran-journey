@@ -35,6 +35,11 @@ export default function HomeScreen() {
         <View style={styles.progressTrack}><View style={[styles.progressFill, { width: (overview?.minutesProgress ?? 0) + "%" }]} /></View>
         <Text style={styles.streakText}>سلسلة القراءة الحالية: {overview?.currentStreak ?? 0} يوم · أفضل سلسلة: {overview?.bestStreak ?? 0} يوم</Text>
       </View>
+      <Link href="/sync" asChild>
+        <Pressable accessibilityRole="button" style={styles.historyButton}>
+          <Text style={styles.historyButtonText}>حالة المزامنة</Text>
+        </Pressable>
+      </Link>
       <Link href="/history" asChild>
         <Pressable accessibilityRole="button" style={styles.historyButton}>
           <Text style={styles.historyButtonText}>تقويم القراءة وسجل الإنجاز</Text>
