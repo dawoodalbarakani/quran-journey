@@ -9,6 +9,11 @@ describe('ReadingSyncService', () => {
   expect(s.applyBatch('a',ops)).toMatchObject({applied:['b','p'],duplicates:[],rejected:[]});
   expect(s.applyBatch('a',ops)).toMatchObject({applied:[],duplicates:['b','p'],rejected:[]});
  });
+ it('synchronizes reading goals with last-write-wins timestamps',()=>{
+  const op={operationId:'goal',type:'goals.save',payload:{targetPages:12,targetMinutes:30,updatedAt:'2027-01-01T00:00:00.000Z'}};
+  expect(s.applyBatch('a',[op]).applied).toEqual(['goal']);
+  expect(h.client.prepare('SELECT target_pages AS targetPages,target_minutes AS targetMinutes FROM reading_goals WHERE profile_id=?').get('a')).toMatchObject({targetPages:12,targetMinutes:30});
+ });
  it('synchronizes session lifecycle and unique pages',()=>{
   const ops=[{operationId:'1',type:'session.start',payload:{id:'ss',editionId:'hafs',startedAt:'2027-01-01T00:00:00.000Z',startPage:4}},{operationId:'2',type:'session.page',payload:{sessionId:'ss',pageNumber:5,visitedAt:'2027-01-01T00:01:00.000Z'}},{operationId:'3',type:'session.page',payload:{sessionId:'ss',pageNumber:5,visitedAt:'2027-01-01T00:02:00.000Z'}},{operationId:'4',type:'session.finish',payload:{sessionId:'ss',endedAt:'2027-01-01T00:03:00.000Z'}}];
   expect(s.applyBatch('a',ops).applied).toEqual(['1','2','3','4']);
