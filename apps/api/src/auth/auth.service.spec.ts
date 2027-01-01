@@ -37,7 +37,7 @@ describe('AuthService', () => {
     const rotated = auth.refresh(initial.refreshToken);
     expect(rotated.refreshToken).not.toBe(initial.refreshToken);
     expect(() => auth.refresh(initial.refreshToken)).toThrow('reuse detected');
-    expect(() => auth.refresh(rotated.refreshToken)).toThrow('invalid or expired');
+    expect(() => auth.refresh(rotated.refreshToken)).toThrow('reuse detected');
   });
   it('revokes refresh tokens on logout and rejects expired access tokens', () => {
     const initial = auth.register({email:'reader@example.com',password:'a-very-long-password'});
