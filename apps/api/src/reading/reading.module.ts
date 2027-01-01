@@ -12,6 +12,7 @@ import { ReadingSyncController } from './reading-sync.controller';
 import { ReadingSyncService } from './reading-sync.service';
 
 @Module({
+  imports: [AuthModule],
   controllers: [ReadingController, ReadingSessionsController, ReadingGoalsController, ReadingSyncController],
   providers: [
     { provide: ReadingService, inject: [DATABASE], useFactory: (database: DatabaseHandle) => new ReadingService(database.client) },
