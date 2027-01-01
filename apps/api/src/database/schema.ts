@@ -46,3 +46,10 @@ export const readingSessionPages = sqliteTable('reading_session_pages', {
 }, (table) => ({
   sessionPage: uniqueIndex('reading_session_pages_session_page').on(table.sessionId, table.pageNumber),
 }));
+
+export const readingGoals = sqliteTable('reading_goals', {
+  profileId: text('profile_id').primaryKey().notNull(),
+  targetPages: integer('target_pages').notNull().default(5),
+  targetMinutes: integer('target_minutes').notNull().default(15),
+  updatedAt: text('updated_at').notNull(),
+});
