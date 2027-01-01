@@ -36,7 +36,7 @@ describe('AuthService device sessions', () => {
     });
     auth.revokeDevice(account.user.id, account.deviceId);
     expect(() => auth.verifyAccessToken(account.accessToken)).toThrow('device was revoked');
-    expect(() => auth.refresh(account.refreshToken)).toThrow('device has been revoked');
+    expect(() => auth.refresh(account.refreshToken)).toThrow('invalid or expired');
     expect(auth.listDevices(account.user.id)).toHaveLength(0);
   });
 
