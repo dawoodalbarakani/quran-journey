@@ -32,6 +32,7 @@ export default function ReadingHistoryScreen() {
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selectedDate, setSelectedDate] = useState(dateKey(new Date()));
   const [summary, setSummary] = useState<ReadingCalendarSummary | null>(null);
+  const [weeklySummary, setWeeklySummary] = useState<ReadingCalendarSummary | null>(null);
   const [sessions, setSessions] = useState<ReadingSessionRecord[]>([]);
   const [selectedSession, setSelectedSession] = useState<ReadingSessionRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,6 +49,14 @@ export default function ReadingHistoryScreen() {
   const activity = useMemo(() => new Map((summary?.days ?? []).map((day) => [day.date, day])), [summary]);
   const monthLabel = month.toLocaleDateString('ar', { month: 'long', year: 'numeric' });
   const selectedStats = activity.get(selectedDate);
+  const selectedWeekRange = useMemo(() => {
+    const selected = new Date(`${selectedDate}T12:00:00`);
+    const weekday = selected.getDay();
+    return {
+      from: dateKey(new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() - weekday)),
+      to: dateKey(new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() - weekday + 6)),
+    };
+  }, [selectedDate]);
 
   useEffect(() => {
     let mounted = true;
@@ -58,6 +67,14 @@ export default function ReadingHistoryScreen() {
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
   }, [database, range.from, range.to]);
+
+  useEffect(() => {
+    let mounted = true;
+    getReadingCalendarSummary(database, selectedWeekRange.from, selectedWeekRange.to)
+      .then((value) => { if (mounted) setWeeklySummary(value); })
+      .catch(() => { if (mounted) setWeeklySummary(null); });
+    return () => { mounted = false; };
+  }, [database, selectedWeekRange.from, selectedWeekRange.to]);
 
   useEffect(() => {
     let mounted = true;
@@ -119,7 +136,11 @@ export default function ReadingHistoryScreen() {
         <View style={styles.statCard}><Text style={styles.statValue}>{summary?.sessions ?? 0}</Text><Text style={styles.statLabel}>جلسة مكتملة</Text></View>
         <View style={styles.statCard}><Text style={styles.statValue}>{Math.floor((summary?.durationMs ?? 0) / 60000)}</Text><Text style={styles.statLabel}>دقيقة قراءة</Text></View>
       </View>
-      <Text style={styles.sectionTitle}>إنجاز {new Date(`${selectedDate}T12:00:00`).toLocaleDateString('ar', { day: 'numeric', month: 'long' })}</Text>
+      <View style={styles.weeklyCard}>
+        <Text style={styles.weeklyTitle}>ملخص الأسبوع</Text>
+        <Text style={styles.weeklyText}>الصفحات: {weeklySummary?.pagesRead ?? 0} · الجلسات: {weeklySummary?.sessions ?? 0} · دقائق القراءة: {Math.floor((weeklySummary?.durationMs ?? 0) / 60000)}</Text>
+      </View>
+            <Text style={styles.sectionTitle}>إنجاز {new Date(`${selectedDate}T12:00:00`).toLocaleDateString('ar', { day: 'numeric', month: 'long' })}</Text>
       <View style={styles.selectedDayCard}>
         <Text style={styles.selectedDayText}>الصفحات: {selectedStats?.pagesRead ?? 0} · الجلسات: {selectedStats?.sessions ?? 0} · الوقت: {formatDuration(selectedStats?.durationMs ?? 0)}</Text>
       </View>
@@ -181,7 +202,10 @@ const styles = StyleSheet.create({
   statCard: { flex: 1, alignItems: 'center', padding: spacing.sm, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   statValue: { color: colors.foreground, fontSize: 20, fontWeight: '800' },
   statLabel: { color: colors.muted, fontSize: 10, marginTop: 3 },
-  sectionTitle: { color: colors.foreground, fontSize: 16, fontWeight: '800', textAlign: 'right' },
+  weeklyCard: { padding: spacing.md, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: spacing.xs },
+  weeklyTitle: { color: colors.foreground, fontSize: 14, fontWeight: '800', textAlign: 'right' },
+  weeklyText: { color: colors.muted, fontSize: 12, textAlign: 'right' },
+    sectionTitle: { color: colors.foreground, fontSize: 16, fontWeight: '800', textAlign: 'right' },
   selectedDayCard: { padding: spacing.md, borderRadius: 12, backgroundColor: colors.surface },
   selectedDayText: { color: colors.foreground, fontSize: 13, textAlign: 'right' },
   emptyCard: { padding: spacing.lg, borderRadius: 12, backgroundColor: colors.surface },
