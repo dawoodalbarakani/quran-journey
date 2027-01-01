@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
 import { DATABASE } from '../database/database.module';
 import type { DatabaseHandle } from '../database/database.provider';
 import { ReadingController } from './reading.controller';
