@@ -76,8 +76,8 @@ export default function SyncScreen() {
           <Text style={styles.cardTitle}>حالة الاتصال</Text>
           <Text style={styles.value}>{isReadingSyncConfigured ? 'المزامنة مع الخادم مهيأة' : 'عنوان API غير مضبوط'}</Text>
           <Text style={styles.description}>{isReadingSyncConfigured
-            ? 'تُرسل التغييرات المحلية ثم تُسحب تغييرات الخادم تلقائياً عند فتح التطبيق وأثناء استخدامه.'
-            : 'أضف EXPO_PUBLIC_API_URL إلى بيئة بناء التطبيق لتفعيل المزامنة.'}</Text>
+            ? 'تُرسل التغييرات المحلية وتُسحب بيانات الحساب بعد تسجيل الدخول والموافقة الصريحة على مزامنة هذا الجهاز.'
+            : 'أضف EXPO_PUBLIC_API_URL إلى بيئة التطبيق، ثم سجّل الدخول ووافق على المزامنة من صفحة الحساب.'}</Text>
         </View>
         <View style={styles.metrics}>
           <View style={styles.metric}><Text style={styles.metricValue}>{status?.pending ?? '—'}</Text><Text style={styles.metricLabel}>بانتظار الإرسال</Text></View>
