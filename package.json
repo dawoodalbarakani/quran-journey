@@ -1,0 +1,15 @@
+{
+  "name": "quran-journey",
+  "private": true,
+  "packageManager": "pnpm@10.27.0",
+  "engines": { "node": ">=22.13.0", "pnpm": ">=10.0.0" },
+  "scripts": {
+    "dev:api": "pnpm --filter @quran-journey/api start:dev",
+    "dev:mobile": "pnpm --filter @quran-journey/mobile start",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:generate": "pnpm --filter @quran-journey/api db:generate",
+    "db:migrate": "pnpm --filter @quran-journey/api db:migrate"
+  }
+}
