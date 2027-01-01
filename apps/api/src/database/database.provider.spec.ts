@@ -34,4 +34,14 @@ describe('createDatabase', () => {
       client.close();
     }
   });
+  it('creates the reading goals table and records its migration', () => {
+    const { client } = createDatabase(':memory:');
+    try {
+      expect(client.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'reading_goals'").get()).toBeTruthy();
+      expect(client.prepare("SELECT count(*) AS count FROM schema_migrations WHERE name = '0003_reading_goals'").get()).toMatchObject({ count: 1 });
+    } finally {
+      client.close();
+    }
+  });
+
 });
