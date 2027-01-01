@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.npm/
+
+# Build outputs
+dist/
+build/
+coverage/
+.expo/
+.expo-shared/
+web-build/
+*.tsbuildinfo
+
+# Native / tooling
+ios/Pods/
+android/.gradle/
+android/local.properties
+*.keystore
+*.jks
+*.mobileprovision
+*.p8
+*.p12
+*.cer
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# SQLite databases and sidecar files
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
