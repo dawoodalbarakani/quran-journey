@@ -48,6 +48,15 @@ describe('ReadingSessionsService', () => {
     ]);
   });
 
+  it('uses the client local date when daily date is omitted', () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-31T22:30:00.000Z'));
+    try {
+      expect(service.daily('profile-a', undefined, -180).date).toBe('2027-01-01');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('rejects malformed date values and out-of-range timezone offsets', () => {
     expect(() => service.history('profile-a', 'not-a-date', '2027-01-01')).toThrow();
     expect(() => service.summary('profile-a', '2027-01-01', '2027-01-31', 900)).toThrow();
