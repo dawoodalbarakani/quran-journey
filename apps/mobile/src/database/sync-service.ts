@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { authenticatedFetch, isReadingSyncEnabled } from '../auth/auth-service';
 
 interface OutboxRow { id: string; operationType: string; payloadJson: string; attempts: number; }
 interface SyncResponse { applied: string[]; duplicates: string[]; rejected: Array<{ operationId: string; message: string }>; }
@@ -24,8 +25,9 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
 export const isReadingSyncConfigured = Boolean(API_URL);
 
 export async function syncPendingReadingChanges(database: SQLiteDatabase): Promise<ReadingSyncResult> {
-  if (!API_URL) return { synced: 0, rejected: 0, pending: await countPending(database), pulled: 0, cursor: await readCursor(database) };
-  const profileId = await readSyncProfileId(database);
+  if (!API_URL || !(await isReadingSyncEnabled())) {
+    return { synced: 0, rejected: 0, pending: await countPending(database), pulled: 0, cursor: await readCursor(database) };
+  }
   let synced = 0;
   let rejected = 0;
   const rows = await database.getAllAsync<OutboxRow>(`SELECT id, operation_type AS operationType, payload_json AS payloadJson, attempts
@@ -33,10 +35,8 @@ export async function syncPendingReadingChanges(database: SQLiteDatabase): Promi
   if (rows.length > 0) {
     const operations = rows.map((row) => ({ operationId: row.id, type: row.operationType, payload: JSON.parse(row.payloadJson) as Record<string, unknown> }));
     try {
-      const response = await fetch(`${API_URL}/v1/reading/sync/batch`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-profile-id': profileId },
-        body: JSON.stringify({ operations }),
+      const response = await authenticatedFetch('/v1/reading/sync/batch', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ operations }),
       });
       if (!response.ok) throw new Error(`Sync request failed with HTTP ${response.status}.`);
       const result = await response.json() as SyncResponse;
@@ -65,9 +65,7 @@ export async function syncPendingReadingChanges(database: SQLiteDatabase): Promi
   let pulled = 0;
   let cursor = await readCursor(database);
   while (true) {
-    const response = await fetch(`${API_URL}/v1/reading/sync/changes?after=${cursor}&limit=100`, {
-      headers: { 'x-profile-id': profileId },
-    });
+    const response = await authenticatedFetch(`/v1/reading/sync/changes?after=${cursor}&limit=100`);
     if (!response.ok) throw new Error(`Pull sync request failed with HTTP ${response.status}.`);
     const result = await response.json() as ChangesResponse;
     if (!Array.isArray(result.changes) || !Number.isSafeInteger(result.nextCursor) || result.nextCursor < cursor) {
@@ -140,14 +138,6 @@ async function applyRemoteChanges(database: SQLiteDatabase, changes: RemoteChang
     await database.runAsync(`INSERT INTO app_metadata(key,value) VALUES('reading_sync_cursor',?)
       ON CONFLICT(key) DO UPDATE SET value=excluded.value`, String(nextCursor));
   });
-}
-
-async function readSyncProfileId(database: SQLiteDatabase): Promise<string> {
-  const row = await database.getFirstAsync<{ value: string }>(
-    "SELECT value FROM app_metadata WHERE key='sync_profile_id'",
-  );
-  if (!row?.value) throw new Error('This installation has no sync profile identity.');
-  return row.value;
 }
 
 export async function getReadingSyncStatus(database: SQLiteDatabase): Promise<ReadingSyncStatus> {
