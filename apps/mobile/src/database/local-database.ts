@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const LOCAL_DATABASE_SCHEMA_VERSION = 3;
+export const LOCAL_DATABASE_SCHEMA_VERSION = 4;
 
 export async function initializeLocalDatabase(database: SQLiteDatabase): Promise<void> {
   await database.execAsync(`
@@ -42,7 +42,13 @@ export async function initializeLocalDatabase(database: SQLiteDatabase): Promise
         target_minutes INTEGER NOT NULL DEFAULT 15 CHECK(target_minutes BETWEEN 1 AND 1440),
         updated_at TEXT NOT NULL
       );
-      INSERT INTO app_metadata(key,value) VALUES('reading_schema_version','3')
+      CREATE TABLE IF NOT EXISTS sync_outbox (
+        id TEXT PRIMARY KEY NOT NULL, operation_type TEXT NOT NULL, payload_json TEXT NOT NULL,
+        created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','failed')),
+        attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT
+      );
+      CREATE INDEX IF NOT EXISTS sync_outbox_pending_created ON sync_outbox(status,created_at);
+      INSERT INTO app_metadata(key,value) VALUES('reading_schema_version','4')
       ON CONFLICT(key) DO UPDATE SET value=excluded.value;
     `);
   });
