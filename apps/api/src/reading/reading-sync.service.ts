@@ -28,6 +28,11 @@ export class ReadingSyncService {
       this.client.prepare(`INSERT INTO reading_progress(profile_id,edition_id,page_number,surah,ayah,updated_at) VALUES(?,?,?,?,?,?)
        ON CONFLICT(profile_id,edition_id) DO UPDATE SET page_number=excluded.page_number,surah=excluded.surah,ayah=excluded.ayah,updated_at=excluded.updated_at WHERE excluded.updated_at >= reading_progress.updated_at`)
        .run(profile,text(p.editionId,'progress.editionId'),integer(p.pageNumber,1,604,'progress.pageNumber'),surah,ayah,text(p.updatedAt,'progress.updatedAt'));
+     } else if (type === 'goals.save') {
+      const pages = integer(p.targetPages,1,604,'goals.targetPages'), minutes = integer(p.targetMinutes,1,1440,'goals.targetMinutes'), updatedAt = text(p.updatedAt,'goals.updatedAt');
+      this.client.prepare(`INSERT INTO reading_goals(profile_id,target_pages,target_minutes,updated_at) VALUES(?,?,?,?)
+       ON CONFLICT(profile_id) DO UPDATE SET target_pages=excluded.target_pages,target_minutes=excluded.target_minutes,updated_at=excluded.updated_at
+       WHERE excluded.updated_at >= reading_goals.updated_at`).run(profile,pages,minutes,updatedAt);
      } else if (type === 'session.start') {
       this.client.prepare('INSERT INTO reading_sessions(id,profile_id,edition_id,started_at,start_page,end_page) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
        .run(text(p.id,'session.id'),profile,text(p.editionId,'session.editionId'),text(p.startedAt,'session.startedAt'),integer(p.startPage,1,604,'session.startPage'),integer(p.startPage,1,604,'session.startPage'));
