@@ -65,7 +65,7 @@ export async function syncPendingReadingChanges(database: SQLiteDatabase): Promi
   let cursor = await readCursor(database);
   while (true) {
     const response = await fetch(`${API_URL}/v1/reading/sync/changes?after=${cursor}&limit=100`, {
-      headers: { 'x-profile-id': 'local' },
+      headers: { 'x-profile-id': profileId },
     });
     if (!response.ok) throw new Error(`Pull sync request failed with HTTP ${response.status}.`);
     const result = await response.json() as ChangesResponse;
