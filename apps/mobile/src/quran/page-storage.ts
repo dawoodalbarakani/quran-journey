@@ -20,11 +20,18 @@ async function downloadPage(pageNumber: number): Promise<string> {
     return destination.uri;
   }
 
-  const downloaded = await File.downloadFileAsync(getQuranPageUrl(pageNumber), destination);
+  // Download to a temporary file so an interrupted transfer is never mistaken for a valid page.
+  const temporary = new File(directory, `${filename}.part`);
+  if (temporary.exists) temporary.delete();
+  const downloaded = await File.downloadFileAsync(getQuranPageUrl(pageNumber), temporary);
   if (!downloaded.exists || downloaded.size <= 0) {
+    if (downloaded.exists) downloaded.delete();
     throw new Error('تعذر تنزيل صفحة المصحف بصورة سليمة.');
   }
-  return downloaded.uri;
+
+  if (destination.exists) destination.delete();
+  downloaded.move(destination);
+  return destination.uri;
 }
 
 /** Downloads a pinned Quran.ws page once and keeps it in persistent app storage for offline reading. */
