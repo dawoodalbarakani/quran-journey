@@ -38,3 +38,17 @@ The API creates its SQLite database at `DATABASE_PATH` (default `./data/quran-jo
 - The mobile client applies pulled changes in a SQLite transaction and persists its cursor atomically with the data.
 - Each anonymous installation has a distinct profile partition. This value is not a credential and does not enable secure multi-device account synchronization.
 - Configure `EXPO_PUBLIC_API_URL` in the mobile environment with the API origin. No APK build workflow is part of this project.
+
+
+## Accounts and authentication (initial backend foundation)
+
+- `POST /v1/auth/register` accepts `{ "email", "password", "displayName?" }`. Passwords must be 12–256 characters.
+- `POST /v1/auth/login` accepts email and password.
+- `POST /v1/auth/refresh` accepts the current refresh token and rotates it. Refresh tokens are stored only as SHA-256 hashes; replay of a revoked token revokes the user's active refresh sessions.
+- `POST /v1/auth/logout` revokes the submitted refresh token.
+- `GET /v1/auth/me` validates a short-lived bearer access token.
+- Passwords are stored using scrypt with a per-password random salt. Access tokens use HS256 and expire after 15 minutes; refresh tokens expire after 30 days.
+- Set `JWT_ACCESS_SECRET` to a random secret of at least 32 characters before using account endpoints.
+- Migration `0006_accounts_and_devices` creates account, refresh-token and device registry tables.
+
+**Security boundary:** this is the initial account/authentication foundation only. Existing reading and sync endpoints still accept the legacy `x-profile-id` partition header and have not yet been migrated to authenticated account ownership. Do not treat account registration as enabling secure multi-device synchronization until the next authorization and device-linking phase is complete. Device registry schema exists, but device registration/revocation APIs are not yet exposed.
