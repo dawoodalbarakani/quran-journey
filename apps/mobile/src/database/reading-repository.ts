@@ -129,3 +129,100 @@ export async function getDailyReadingOverview(database: SQLiteDatabase): Promise
     minutesProgress: Math.min(100, Math.round((stats.durationMs / 60000 / goals.targetMinutes) * 100)),
   };
 }
+
+
+export interface ReadingCalendarDay extends DailyReadingStats {}
+export interface ReadingSessionRecord {
+  id: string;
+  editionId: string;
+  startedAt: string;
+  endedAt: string;
+  startPage: number;
+  endPage: number;
+  pagesRead: number;
+  durationMs: number;
+  pages: number[];
+}
+export interface ReadingCalendarSummary {
+  from: string;
+  to: string;
+  sessions: number;
+  pagesRead: number;
+  durationMs: number;
+  days: ReadingCalendarDay[];
+}
+
+function validateDateRange(from: string, to: string): void {
+  const valid = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+    && !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`))
+    && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
+  if (!valid(from) || !valid(to) || from > to) throw new RangeError('A valid date range is required.');
+}
+
+export async function getReadingCalendarSummary(
+  database: SQLiteDatabase,
+  from: string,
+  to: string,
+): Promise<ReadingCalendarSummary> {
+  validateDateRange(from, to);
+  const days = await database.getAllAsync<ReadingCalendarDay>(`
+    SELECT date(s.started_at,'localtime') AS date, COUNT(DISTINCT s.id) AS sessions,
+      COUNT(p.page_number) AS pagesRead,
+      ROUND(COALESCE(SUM(MAX(0,(julianday(s.ended_at)-julianday(s.started_at))*86400000)),0)) AS durationMs
+    FROM reading_sessions s LEFT JOIN reading_session_pages p ON p.session_id=s.id
+    WHERE s.profile_id=? AND s.ended_at IS NOT NULL
+      AND date(s.started_at,'localtime') BETWEEN ? AND ?
+    GROUP BY date(s.started_at,'localtime') ORDER BY date ASC
+  `, LOCAL_PROFILE_ID, from, to);
+  return {
+    from, to, days,
+    sessions: days.reduce((sum, day) => sum + day.sessions, 0),
+    pagesRead: days.reduce((sum, day) => sum + day.pagesRead, 0),
+    durationMs: days.reduce((sum, day) => sum + day.durationMs, 0),
+  };
+}
+
+export async function getReadingSessionHistory(
+  database: SQLiteDatabase,
+  from: string,
+  to: string,
+  limit = 50,
+): Promise<ReadingSessionRecord[]> {
+  validateDateRange(from, to);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('limit must be between 1 and 100.');
+  const sessions = await database.getAllAsync<Omit<ReadingSessionRecord, 'pages'>>( `
+    SELECT s.id, s.edition_id AS editionId, s.started_at AS startedAt, s.ended_at AS endedAt,
+      s.start_page AS startPage, s.end_page AS endPage, COUNT(p.page_number) AS pagesRead,
+      ROUND(MAX(0,(julianday(s.ended_at)-julianday(s.started_at))*86400000)) AS durationMs
+    FROM reading_sessions s LEFT JOIN reading_session_pages p ON p.session_id=s.id
+    WHERE s.profile_id=? AND s.ended_at IS NOT NULL
+      AND date(s.started_at,'localtime') BETWEEN ? AND ?
+    GROUP BY s.id ORDER BY s.started_at DESC LIMIT ?
+  `, LOCAL_PROFILE_ID, from, to, limit);
+  return Promise.all(sessions.map(async (session) => {
+    const rows = await database.getAllAsync<{ pageNumber: number }>(
+      'SELECT page_number AS pageNumber FROM reading_session_pages WHERE session_id=? ORDER BY visited_at ASC,page_number ASC',
+      session.id,
+    );
+    return { ...session, pages: rows.map((row) => row.pageNumber) };
+  }));
+}
+
+export async function getReadingSessionById(
+  database: SQLiteDatabase,
+  sessionId: string,
+): Promise<ReadingSessionRecord | null> {
+  const session = await database.getFirstAsync<Omit<ReadingSessionRecord, 'pages'>>(`
+    SELECT s.id, s.edition_id AS editionId, s.started_at AS startedAt, s.ended_at AS endedAt,
+      s.start_page AS startPage, s.end_page AS endPage, COUNT(p.page_number) AS pagesRead,
+      ROUND(MAX(0,(julianday(s.ended_at)-julianday(s.started_at))*86400000)) AS durationMs
+    FROM reading_sessions s LEFT JOIN reading_session_pages p ON p.session_id=s.id
+    WHERE s.id=? AND s.profile_id=? AND s.ended_at IS NOT NULL GROUP BY s.id
+  `, sessionId, LOCAL_PROFILE_ID);
+  if (!session) return null;
+  const pages = await database.getAllAsync<{ pageNumber: number }>(
+    'SELECT page_number AS pageNumber FROM reading_session_pages WHERE session_id=? ORDER BY visited_at ASC,page_number ASC',
+    sessionId,
+  );
+  return { ...session, pages: pages.map((row) => row.pageNumber) };
+}
