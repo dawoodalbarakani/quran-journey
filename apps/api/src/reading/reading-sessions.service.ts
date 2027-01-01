@@ -27,10 +27,11 @@ export class ReadingSessionsService {
     return { id, profileId, editionId, startedAt, startPage: pageNumber, endPage: pageNumber };
   }
 
-  visit(sessionIdInput: string, pageInput: number) {
+  visit(sessionIdInput: string, pageInput: number, profileInput = 'default') {
     const sessionId = textValue(sessionIdInput, 'sessionId');
     const pageNumber = pageValue(pageInput);
-    const session = this.client.prepare('SELECT id FROM reading_sessions WHERE id = ? AND ended_at IS NULL').get(sessionId);
+    const profileId = textValue(profileInput, 'profileId');
+    const session = this.client.prepare('SELECT id FROM reading_sessions WHERE id = ? AND profile_id = ? AND ended_at IS NULL').get(sessionId, profileId);
     if (!session) throw new NotFoundException('Active reading session not found.');
     const visitedAt = new Date().toISOString();
     this.client.prepare('INSERT INTO reading_session_pages(session_id,page_number,visited_at) VALUES(?,?,?) ON CONFLICT(session_id,page_number) DO UPDATE SET visited_at=excluded.visited_at')
@@ -39,10 +40,11 @@ export class ReadingSessionsService {
     return { sessionId, pageNumber, visitedAt };
   }
 
-  finish(sessionIdInput: string) {
+  finish(sessionIdInput: string, profileInput = 'default') {
     const sessionId = textValue(sessionIdInput, 'sessionId');
+    const profileId = textValue(profileInput, 'profileId');
     const endedAt = new Date().toISOString();
-    const result = this.client.prepare('UPDATE reading_sessions SET ended_at = ? WHERE id = ? AND ended_at IS NULL').run(endedAt, sessionId);
+    const result = this.client.prepare('UPDATE reading_sessions SET ended_at = ? WHERE id = ? AND profile_id = ? AND ended_at IS NULL').run(endedAt, sessionId, profileId);
     if (!result.changes) throw new NotFoundException('Active reading session not found.');
     return { sessionId, endedAt };
   }
