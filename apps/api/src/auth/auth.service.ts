@@ -13,7 +13,7 @@ export class AuthService {
   register(input: { email: string; password: string; displayName?: string }) {
     const email = this.email(input?.email);
     const password = this.password(input?.password);
-    const displayName = typeof input.displayName === 'string' && input.displayName.trim()
+    const displayName = typeof input?.displayName === 'string' && input.displayName.trim()
       ? input.displayName.trim().slice(0, 80) : email.split('@')[0];
     const id = randomUUID();
     const now = new Date().toISOString();
@@ -22,7 +22,7 @@ export class AuthService {
       this.client.prepare('INSERT INTO users(id,email,display_name,password_hash,created_at,updated_at) VALUES(?,?,?,?,?,?)')
         .run(id, email, displayName, passwordHash, now, now);
     } catch (error) {
-      if (error instanceof Error && error.message.includes('UNIQUE')) throw new BadRequestException('An account with this email already exists.');
+      if (typeof error === 'object' && error !== null && 'message' in error && String(error.message).includes('UNIQUE')) throw new BadRequestException('An account with this email already exists.');
       throw error;
     }
     return this.issue(id, email, displayName);
@@ -40,9 +40,9 @@ export class AuthService {
   refresh(rawToken: string) {
     if (typeof rawToken !== 'string' || rawToken.length < 32 || rawToken.length > 256) throw new UnauthorizedException('Refresh token is invalid.');
     const tokenHash = this.hashToken(rawToken);
-    const record = this.client.prepare(`SELECT t.id,t.user_id AS userId,t.expires_at AS expiresAt,t.revoked_at AS revokedAt,
+    const record = this.client.prepare(`SELECT t.id,t.user_id AS userId,t.expires_at AS expiresAt,t.revoked_at AS revokedAt,t.replaced_by AS replacedBy,
       u.email,u.display_name AS displayName FROM auth_refresh_tokens t JOIN users u ON u.id=t.user_id
-      WHERE t.token_hash=?`).get(tokenHash) as {id:string;userId:string;expiresAt:string;revokedAt:string|null;email:string;displayName:string}|undefined;
+      WHERE t.token_hash=?`).get(tokenHash) as {id:string;userId:string;expiresAt:string;revokedAt:string|null;replacedBy:string|null;email:string;displayName:string}|undefined;
     if (!record) throw new UnauthorizedException('Refresh token is invalid or expired.');
     if (record.revokedAt) {
       this.client.prepare('UPDATE auth_refresh_tokens SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL')
