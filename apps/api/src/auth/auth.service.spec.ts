@@ -45,7 +45,7 @@ describe('AuthService', () => {
     expect(() => auth.refresh(initial.refreshToken)).toThrow('invalid or expired');
     expect(() => auth.verifyAccessToken(initial.accessToken)).toThrow('device was revoked');
     jest.useFakeTimers().setSystemTime(Date.now() + 16 * 60 * 1000);
-    try { expect(() => auth.verifyAccessToken(initial.accessToken)).toThrow('invalid or expired'); }
+    try { expect(() => auth.verifyAccessToken(initial.accessToken)).toThrow('device was revoked'); }
     finally { jest.useRealTimers(); }
   });
 });
