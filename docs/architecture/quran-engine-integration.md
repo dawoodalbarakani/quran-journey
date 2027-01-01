@@ -32,7 +32,7 @@ The app downloads a requested `NNN.qvp` page from the immutable versioned Quran.
 - Do not manually reconstruct glyphs or page layout. Render the canonical QVP page bytes through the engine.
 - Do not mix engine and page-data versions, mushafs, or letter-layer builds.
 - Any future QVL letter layer must match the exact page and data release.
-- Before production, verify every rendered page against an authorised printed Mushaf and establish a correction-reporting process.
+- Store every ayah reference with its edition/numbering-system identifier, surah and ayah; an ayah number alone is not a complete location.\n- Before production, verify every rendered page against an authorised printed Mushaf and establish a correction-reporting process.\n- The initial downloader checks successful, non-empty transfers and uses atomic temporary-file promotion. Manifest SHA-256 verification is still required before production.
 - Keep source provenance and applicable data terms in the product's credits.
 
 ## Upstream references
