@@ -21,6 +21,7 @@ export interface ReadingSyncStatus {
 }
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
+export const isReadingSyncConfigured = Boolean(API_URL);
 
 export async function syncPendingReadingChanges(database: SQLiteDatabase): Promise<ReadingSyncResult> {
   if (!API_URL) return { synced: 0, rejected: 0, pending: await countPending(database), pulled: 0, cursor: await readCursor(database) };
