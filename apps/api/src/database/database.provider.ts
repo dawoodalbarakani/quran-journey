@@ -79,7 +79,9 @@ const AUTH_MIGRATION = `
   CREATE INDEX IF NOT EXISTS user_devices_user ON user_devices(user_id, last_seen_at DESC);
 `;
 
-const AUTH_DEVICE_LINK_MIGRATION = `\n  ALTER TABLE auth_refresh_tokens ADD COLUMN device_id TEXT REFERENCES user_devices(id) ON DELETE SET NULL;\n  CREATE INDEX IF NOT EXISTS auth_refresh_tokens_device ON auth_refresh_tokens(device_id, revoked_at);\n`;\n\nfunction migrate(client: Database.Database): void {
+const AUTH_DEVICE_LINK_MIGRATION = `\n  ALTER TABLE auth_refresh_tokens ADD COLUMN device_id TEXT REFERENCES user_devices(id) ON DELETE SET NULL;\n  CREATE INDEX IF NOT EXISTS auth_refresh_tokens_device ON auth_refresh_tokens(device_id, revoked_at);\n`;
+
+function migrate(client: Database.Database): void {
   client.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, applied_at INTEGER NOT NULL
   );`);
@@ -96,7 +98,8 @@ const AUTH_DEVICE_LINK_MIGRATION = `\n  ALTER TABLE auth_refresh_tokens ADD COLU
   apply('0003_reading_goals', GOALS_MIGRATION);
   apply('0004_reading_sync', SYNC_MIGRATION);
   apply('0005_reading_sync_changes', SYNC_CHANGES_MIGRATION);
-  apply('0006_accounts_and_devices', AUTH_MIGRATION);\n  apply('0007_auth_refresh_device_binding', AUTH_DEVICE_LINK_MIGRATION);
+  apply('0006_accounts_and_devices', AUTH_MIGRATION);
+  apply('0007_auth_refresh_device_binding', AUTH_DEVICE_LINK_MIGRATION);
 }
 
 export function createDatabase(databasePath = process.env.DATABASE_PATH ?? './data/quran-journey.sqlite'): DatabaseHandle {
