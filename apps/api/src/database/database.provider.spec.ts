@@ -42,6 +42,15 @@ describe('createDatabase', () => {
     } finally { client.close(); }
   });
 
+  it('binds refresh tokens to devices in migration 0007', () => {
+    const { client } = createDatabase(':memory:');
+    try {
+      const columns = client.prepare('PRAGMA table_info(auth_refresh_tokens)').all() as Array<{name:string}>;
+      expect(columns.some((column) => column.name === 'device_id')).toBe(true);
+      expect(client.prepare("SELECT count(*) AS count FROM schema_migrations WHERE name = '0007_auth_refresh_device_binding'").get()).toMatchObject({ count: 1 });
+    } finally { client.close(); }
+  });
+
   it('supports isolated in-memory databases', () => {
     const { client } = createDatabase(':memory:');
     try {
