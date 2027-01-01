@@ -18,4 +18,4 @@ export interface ApiError {
   error: string;
 }
 
-export * from './reading';
+export * from './reading.js';
