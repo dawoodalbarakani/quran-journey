@@ -40,9 +40,11 @@ The API creates its SQLite database at `DATABASE_PATH` (default `./data/quran-jo
 ### Offline synchronization
 
 - `POST /v1/reading/sync/batch` accepts 1–100 ordered operations under the `x-profile-id` partition.
+- `GET /v1/reading/sync/changes?after=0&limit=100` returns the next ordered page of accepted changes and a stable `nextCursor`. The cursor is profile-scoped; pass it back unchanged on the next request.
 - Supported operations: `bookmark.upsert`, `bookmark.remove`, `progress.save`, `goals.save`, `session.start`, `session.page`, and `session.finish`.
 - Every operation includes a stable `operationId`; the API stores a per-profile receipt so retries are idempotent.
 - Progress uses last-write-wins based on the client's ISO-8601 `updatedAt` timestamp. Bookmark removals use the natural key (edition, surah, ayah), so they work across devices with different local IDs.
 - Each item is validated independently. The response separates `applied`, `duplicates`, and `rejected` operation IDs.
 - Configure `EXPO_PUBLIC_API_URL` in the mobile build environment with the API origin (for example, `https://api.example.com`). The mobile worker retries pending operations on app resume and periodically while active.
+- The mobile client applies pulled changes in a SQLite transaction and persists the cursor in `app_metadata`; cursor advancement and data application commit atomically. It pulls additional pages until fewer than 100 changes are returned.
 - The current `x-profile-id` value is a profile partition only, not authentication. Do not expose this sync API to untrusted clients as an authenticated multi-user service until account authentication and authorization are implemented.
