@@ -11,21 +11,26 @@ import {
   type ReadingSyncStatus,
 } from '../database/sync-service';
 import { colors, spacing } from '../theme/tokens';
+import { isReadingSyncEnabled } from '../auth/auth-service';
 
 export default function SyncScreen() {
   const database = useSQLiteContext();
   const [status, setStatus] = useState<ReadingSyncStatus | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [syncEnabled, setSyncEnabled] = useState(false);
   const [message, setMessage] = useState('');
 
   const refresh = useCallback(async () => {
-    const value = await getReadingSyncStatus(database);
+    const [value, enabled] = await Promise.all([getReadingSyncStatus(database), isReadingSyncEnabled()]);
     setStatus(value);
+    setSyncEnabled(enabled);
   }, [database]);
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    getReadingSyncStatus(database).then((value) => { if (active) setStatus(value); })
+    Promise.all([getReadingSyncStatus(database), isReadingSyncEnabled()]).then(([value, enabled]) => {
+      if (active) { setStatus(value); setSyncEnabled(enabled); }
+    })
       .catch(() => { if (active) setMessage('تعذر قراءة حالة المزامنة المحلية.'); });
     return () => { active = false; };
   }, [database]));
@@ -74,7 +79,7 @@ export default function SyncScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
           <Text style={styles.cardTitle}>حالة الاتصال</Text>
-          <Text style={styles.value}>{isReadingSyncConfigured ? 'المزامنة مع الخادم مهيأة' : 'عنوان API غير مضبوط'}</Text>
+          <Text style={styles.value}>{!isReadingSyncConfigured ? 'عنوان API غير مضبوط' : syncEnabled ? 'المزامنة مفعّلة لهذا الحساب' : 'يلزم تسجيل الدخول والموافقة على المزامنة'}</Text>
           <Text style={styles.description}>{isReadingSyncConfigured
             ? 'تُرسل التغييرات المحلية وتُسحب بيانات الحساب بعد تسجيل الدخول والموافقة الصريحة على مزامنة هذا الجهاز.'
             : 'أضف EXPO_PUBLIC_API_URL إلى بيئة التطبيق، ثم سجّل الدخول ووافق على المزامنة من صفحة الحساب.'}</Text>
@@ -88,7 +93,8 @@ export default function SyncScreen() {
           <Text style={styles.cardTitle}>آخر مزامنة ناجحة</Text>
           <Text style={styles.value}>{status?.lastSuccessAt ? new Date(status.lastSuccessAt).toLocaleString() : 'لم تتم المزامنة بعد'}</Text>
         </View>
-        <Pressable accessibilityRole="button" disabled={!isReadingSyncConfigured || syncing} onPress={syncNow} style={[styles.primaryButton, (!isReadingSyncConfigured || syncing) && styles.disabled]}>
+        {!syncEnabled ? <Link href="/auth" asChild><Pressable style={styles.secondaryButton}><Text style={styles.secondaryText}>فتح الحساب وتفعيل المزامنة</Text></Pressable></Link> : null}
+        <Pressable accessibilityRole="button" disabled={!isReadingSyncConfigured || !syncEnabled || syncing} onPress={syncNow} style={[styles.primaryButton, (!isReadingSyncConfigured || !syncEnabled || syncing) && styles.disabled]}>
           <Text style={styles.primaryText}>{syncing ? 'جارٍ المزامنة…' : 'مزامنة الآن'}</Text>
         </Pressable>
         {status?.failed ? (
