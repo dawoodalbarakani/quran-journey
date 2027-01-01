@@ -40,6 +40,13 @@ jobs:
         with:
           node-version: 22.13.1
       - run: pnpm install --no-frozen-lockfile
-      - run: pnpm --filter @quran-journey/mobile exec expo install --check
-      - run: pnpm --filter @quran-journey/mobile exec expo prebuild --platform android --no-install --clean
+      - name: Inspect Expo agent CLI
+        run: npx --yes @expo/agent-cli@latest --help
+        working-directory: apps/mobile
+      - name: Check Expo SDK package compatibility
+        run: npx --yes @expo/agent-cli@latest expo install --check
+        working-directory: apps/mobile
+      - name: Generate Android native project
+        run: npx --yes @expo/agent-cli@latest expo prebuild --platform android --no-install --clean
+        working-directory: apps/mobile
       - run: pnpm --filter @quran-journey/mobile typecheck
