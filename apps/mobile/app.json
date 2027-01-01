@@ -21,6 +21,6 @@
     ],
     "experiments": { "typedRoutes": true },
     "ios": { "supportsTablet": true, "bundleIdentifier": "com.momken.quranjourney", "deploymentTarget": "16.4" },
-    "android": { "package": "com.momken.quranjourney", "supportsRTL": true }
+    "android": { "package": "com.momken.quranjourney" }
   }
 }
