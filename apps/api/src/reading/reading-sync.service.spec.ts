@@ -35,5 +35,13 @@ describe('ReadingSyncService', () => {
   s.applyBatch('profile-a',[{operationId:'first',type:'progress.save',payload:{editionId:'hafs',pageNumber:2,updatedAt:'2027-01-01T00:00:00.000Z'}}]);
   expect(s.getChanges('profile-a',0,10).changes).toHaveLength(2);
  });
+ it('rejects invalid pull cursors and page sizes',()=>{
+  expect(()=>s.getChanges('a',-1,10)).toThrow();
+  expect(()=>s.getChanges('a',0,101)).toThrow();
+ });
+ it('does not publish rejected operations to the change feed',()=>{
+  s.applyBatch('a',[{operationId:'bad',type:'progress.save',payload:{editionId:'hafs',pageNumber:605,updatedAt:'2027-01-01T00:00:00.000Z'}}]);
+  expect(s.getChanges('a',0,10)).toMatchObject({changes:[],nextCursor:0});
+ });
  it('does not record invalid operations as applied',()=>{expect(s.applyBatch('a',[{operationId:'bad',type:'progress.save',payload:{editionId:'hafs',pageNumber:605,updatedAt:'2027-01-01T00:00:00.000Z'}}]).rejected).toHaveLength(1);});
 });
