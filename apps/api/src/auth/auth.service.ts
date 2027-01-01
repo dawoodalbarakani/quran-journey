@@ -70,8 +70,20 @@ export class AuthService {
 
   logout(rawToken: string): { success: true } {
     if (typeof rawToken === 'string' && rawToken.length <= 256) {
-      this.client.prepare('UPDATE auth_refresh_tokens SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL')
-        .run(new Date().toISOString(), this.hashToken(rawToken));
+      const now = new Date().toISOString();
+      const token = this.client.prepare('SELECT user_id AS userId,device_id AS deviceId FROM auth_refresh_tokens WHERE token_hash=?')
+        .get(this.hashToken(rawToken)) as {userId:string;deviceId:string|null}|undefined;
+      if (token?.deviceId) {
+        this.client.transaction(() => {
+          this.client.prepare('UPDATE user_devices SET revoked_at=? WHERE id=? AND user_id=? AND revoked_at IS NULL')
+            .run(now, token.deviceId, token.userId);
+          this.client.prepare('UPDATE auth_refresh_tokens SET revoked_at=? WHERE device_id=? AND user_id=? AND revoked_at IS NULL')
+            .run(now, token.deviceId, token.userId);
+        })();
+      } else {
+        this.client.prepare('UPDATE auth_refresh_tokens SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL')
+          .run(now, this.hashToken(rawToken));
+      }
     }
     return { success: true };
   }
