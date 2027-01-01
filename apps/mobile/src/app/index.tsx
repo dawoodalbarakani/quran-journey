@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { colors, layout, spacing } from '../theme/tokens';
 
 export default function HomeScreen() {
   return (
@@ -16,11 +17,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 28,
-    backgroundColor: '#F5F1E8',
+    padding: spacing.xl,
+    backgroundColor: colors.background,
+    direction: layout.direction,
   },
-  eyebrow: { color: '#176B48', fontSize: 12, letterSpacing: 2, marginBottom: 12 },
-  title: { color: '#202923', fontSize: 42, fontWeight: '700', marginBottom: 10 },
-  subtitle: { color: '#202923', fontSize: 18, textAlign: 'center' },
-  note: { color: '#5B655E', fontSize: 13, textAlign: 'center', marginTop: 28, lineHeight: 22 },
+  eyebrow: { color: colors.brand, fontSize: 12, letterSpacing: 2, marginBottom: spacing.md },
+  title: { color: colors.foreground, fontSize: 42, fontWeight: '700', marginBottom: spacing.sm },
+  subtitle: { color: colors.foreground, fontSize: 18, textAlign: 'center' },
+  note: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: spacing.lg, lineHeight: 22 },
 });
