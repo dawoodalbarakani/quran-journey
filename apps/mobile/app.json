@@ -10,6 +10,6 @@
     "plugins": ["expo-router", "expo-sqlite", "expo-secure-store"],
     "experiments": { "typedRoutes": true },
     "ios": { "supportsTablet": true, "bundleIdentifier": "com.momken.quranjourney" },
-    "android": { "package": "com.momken.quranjourney" }
+    "android": { "package": "com.momken.quranjourney", "supportsRTL": true }
   }
 }
