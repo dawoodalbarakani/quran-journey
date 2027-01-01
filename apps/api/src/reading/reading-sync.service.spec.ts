@@ -20,5 +20,20 @@ describe('ReadingSyncService', () => {
   expect(h.client.prepare('SELECT COUNT(*) AS count FROM reading_session_pages WHERE session_id=?').get('ss')).toMatchObject({count:1});
  });
  it('isolates profiles and receipts',()=>{const op={operationId:'same',type:'progress.save',payload:{editionId:'hafs',pageNumber:7,updatedAt:'2027-01-01T00:00:00.000Z'}};s.applyBatch('a',[op]);expect(s.applyBatch('b',[op]).applied).toEqual(['same']);});
+ it('exposes an ordered, profile-scoped change feed with stable cursors',()=>{
+  s.applyBatch('profile-a',[
+   {operationId:'first',type:'progress.save',payload:{editionId:'hafs',pageNumber:2,updatedAt:'2027-01-01T00:00:00.000Z'}},
+   {operationId:'second',type:'goals.save',payload:{targetPages:10,targetMinutes:20,updatedAt:'2027-01-01T00:01:00.000Z'}},
+  ]);
+  const first=s.getChanges('profile-a',0,1);
+  expect(first.changes).toMatchObject([{cursor:1,operationId:'first',type:'progress.save'}]);
+  expect(first.nextCursor).toBe(1);
+  const second=s.getChanges('profile-a',first.nextCursor,10);
+  expect(second.changes).toMatchObject([{cursor:2,operationId:'second',type:'goals.save'}]);
+  expect(second.nextCursor).toBe(2);
+  expect(s.getChanges('profile-b',0,10)).toMatchObject({changes:[],nextCursor:0});
+  s.applyBatch('profile-a',[{operationId:'first',type:'progress.save',payload:{editionId:'hafs',pageNumber:2,updatedAt:'2027-01-01T00:00:00.000Z'}}]);
+  expect(s.getChanges('profile-a',0,10).changes).toHaveLength(2);
+ });
  it('does not record invalid operations as applied',()=>{expect(s.applyBatch('a',[{operationId:'bad',type:'progress.save',payload:{editionId:'hafs',pageNumber:605,updatedAt:'2027-01-01T00:00:00.000Z'}}]).rejected).toHaveLength(1);});
 });
