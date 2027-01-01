@@ -25,6 +25,14 @@ Session mutations are scoped to the same `x-profile-id` header:
 
 The mobile app currently records sessions locally in SQLite for offline use. These API endpoints are available for a future sync layer; local sessions are not automatically uploaded.
 
+### Daily reading goals
+
+- GET /v1/reading/goals — retrieve the profile targets (defaults to 5 pages and 15 minutes).
+- PUT /v1/reading/goals — save { targetPages: 10, targetMinutes: 20 }.
+- Goals are scoped by x-profile-id; pages are limited to 1–604 and minutes to 1–1440.
+
+The mobile app stores goals locally in SQLite. Goal progress and reading streaks are calculated on-device from completed local reading sessions; they are not synced to the API yet.
+
 ## Database
 
 The API creates its SQLite database at `DATABASE_PATH` (default `./data/quran-journey.sqlite`). Startup migrations are transactional and idempotent. Use `:memory:` only for isolated tests.
