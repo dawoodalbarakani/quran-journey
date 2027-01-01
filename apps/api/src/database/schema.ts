@@ -29,3 +29,20 @@ export const readingProgress = sqliteTable('reading_progress', {
 }, (table) => ({
   profileEdition: uniqueIndex('reading_progress_profile_edition').on(table.profileId, table.editionId),
 }));
+
+export const readingSessions = sqliteTable('reading_sessions', {
+  id: text('id').primaryKey().notNull(),
+  profileId: text('profile_id').notNull(),
+  editionId: text('edition_id').notNull(),
+  startedAt: text('started_at').notNull(),
+  endedAt: text('ended_at'),
+  startPage: integer('start_page').notNull(),
+  endPage: integer('end_page').notNull(),
+});
+export const readingSessionPages = sqliteTable('reading_session_pages', {
+  sessionId: text('session_id').notNull(),
+  pageNumber: integer('page_number').notNull(),
+  visitedAt: text('visited_at').notNull(),
+}, (table) => ({
+  sessionPage: uniqueIndex('reading_session_pages_session_page').on(table.sessionId, table.pageNumber),
+}));
