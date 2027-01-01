@@ -34,6 +34,6 @@ describe('AuthGuard', () => {
     const request = { headers: { authorization: `Bearer ${account.accessToken}` } };
     const ctx = { switchToHttp: () => ({ getRequest: () => request }) } as unknown as ExecutionContext;
     expect(guard.canActivate(ctx)).toBe(true);
-    expect(request).toHaveProperty('user', { sub: account.user.id, email: account.user.email });
+    expect(request).toHaveProperty('user', { sub: account.user.id, email: account.user.email, deviceId: account.deviceId });
   });
 });
