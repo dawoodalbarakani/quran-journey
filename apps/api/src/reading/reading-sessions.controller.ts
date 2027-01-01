@@ -7,10 +7,10 @@ export class ReadingSessionsController {
   @Post() start(@Headers('x-profile-id') profileId = 'default', @Body() body: { editionId: string; pageNumber: number }) {
     return this.sessions.start(profileId, body.editionId, body.pageNumber);
   }
-  @Post(':id/pages') visit(@Param('id') id: string, @Body() body: { pageNumber: number }) {
-    return this.sessions.visit(id, body.pageNumber);
+  @Post(':id/pages') visit(@Headers('x-profile-id') profileId = 'default', @Param('id') id: string, @Body() body: { pageNumber: number }) {
+    return this.sessions.visit(id, body.pageNumber, profileId);
   }
-  @Post(':id/finish') finish(@Param('id') id: string) { return this.sessions.finish(id); }
+  @Post(':id/finish') finish(@Headers('x-profile-id') profileId = 'default', @Param('id') id: string) { return this.sessions.finish(id, profileId); }
   @Get('daily') daily(@Headers('x-profile-id') profileId = 'default', @Query('date') date?: string) {
     return this.sessions.daily(profileId, date);
   }
