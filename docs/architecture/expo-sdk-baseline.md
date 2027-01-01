@@ -1,8 +1,10 @@
 # Expo SDK Baseline
 
 - Expo SDK: 59
-- React Native: 0.89
-- React: 19.3
+- React Native: 0.89.1
+- React: 19.3.0
+- React DOM: 19.3.0 (peer compatibility only; web is not a delivery target)
+- TypeScript: 6.0.3
 - Expo Router: `~59.0.7`
 - expo-sqlite: `~59.0.0`
 - expo-secure-store: `~59.0.1`
