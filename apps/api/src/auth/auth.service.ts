@@ -45,9 +45,12 @@ export class AuthService {
       WHERE t.token_hash=?`).get(tokenHash) as {id:string;userId:string;expiresAt:string;revokedAt:string|null;replacedBy:string|null;email:string;displayName:string}|undefined;
     if (!record) throw new UnauthorizedException('Refresh token is invalid or expired.');
     if (record.revokedAt) {
-      this.client.prepare('UPDATE auth_refresh_tokens SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL')
-        .run(new Date().toISOString(), record.userId);
-      throw new UnauthorizedException('Refresh token reuse detected. Sign in again.');
+      if (record.replacedBy) {
+        this.client.prepare('UPDATE auth_refresh_tokens SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL')
+          .run(new Date().toISOString(), record.userId);
+        throw new UnauthorizedException('Refresh token reuse detected. Sign in again.');
+      }
+      throw new UnauthorizedException('Refresh token is invalid or expired.');
     }
     if (Date.parse(record.expiresAt) <= Date.now()) {
       this.client.prepare('UPDATE auth_refresh_tokens SET revoked_at=? WHERE id=?').run(new Date().toISOString(), record.id);
