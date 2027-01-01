@@ -3,7 +3,7 @@ import { AuthService } from './auth.service';
 
 export interface AuthenticatedRequest {
   headers: { authorization?: string };
-  user: { sub: string; email: string };
+  user: { sub: string; email: string; deviceId?: string };
 }
 
 @Injectable()
