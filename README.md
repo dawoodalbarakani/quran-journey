@@ -55,7 +55,7 @@ docs/
 - [ ] Phase 1: SQLite schemas, migrations and persistence.
 - [ ] Phase 2: Quran core and verified content pipeline.
 - [ ] Phase 3: reading, hifz, tafsir and reflection workflows.
-- [ ] Phase 4: offline synchronization and conflict handling.
+- [~] Phase 4: installation-scoped offline push/pull synchronization and basic conflict handling; account-level multi-device identity remains pending.
 - [ ] Phase 5: release readiness for Android and iOS.
 
 ## Development
@@ -82,3 +82,10 @@ All endpoints accept the optional `x-profile-id` header (default: `default`). Th
 - `GET /v1/reading/sessions/:id` — profile-scoped session detail and visited pages.
 
 `timezoneOffsetMinutes` uses the JavaScript `Date.getTimezoneOffset()` convention (UTC minus local time), bounded to ±840 minutes. History limits are bounded to 1–100 sessions. The mobile app's calendar and history are currently read from on-device SQLite and remain available offline; The mobile app now queues bookmarks, progress, daily goals and session lifecycle changes in a durable SQLite outbox. It retries on app resume and periodically while active when `EXPO_PUBLIC_API_URL` is configured. The API batch endpoint is idempotent per profile and operation ID. Account authentication is still not implemented; `x-profile-id` is only a partition key.
+
+
+## Offline sync status
+
+The mobile app maintains an ordered SQLite outbox, pushes bookmarks, progress, goals and session lifecycle changes, then pulls the profile-scoped server change feed using a durable cursor. Pulled records and cursor advancement are committed atomically. The home screen links to a sync status page showing pending and rejected operations, last successful sync, and manual retry controls.
+
+Each installation currently receives its own persisted profile partition. This avoids all anonymous installations sharing the same default profile, but it does **not** provide account-level multi-device synchronization or authentication. Account identity, authorization, and cross-device linking remain prerequisites before production multi-device sync.
