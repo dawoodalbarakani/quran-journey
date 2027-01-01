@@ -50,6 +50,7 @@ function migrate(client: Database.Database): void {
   };
   apply('0001_reading_library', READING_MIGRATION);
   apply('0002_reading_sessions', SESSIONS_MIGRATION);
+  apply('0003_reading_goals', GOALS_MIGRATION);
 }
 
 export function createDatabase(databasePath = process.env.DATABASE_PATH ?? './data/quran-journey.sqlite'): DatabaseHandle {
