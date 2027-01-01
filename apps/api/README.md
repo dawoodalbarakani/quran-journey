@@ -31,7 +31,7 @@ The mobile app records sessions locally first and queues lifecycle events for ba
 - PUT /v1/reading/goals — save { targetPages: 10, targetMinutes: 20 }.
 - Goals are scoped by x-profile-id; pages are limited to 1–604 and minutes to 1–1440.
 
-The mobile app stores goals locally in SQLite. Goal progress and reading streaks are calculated on-device from completed local reading sessions; they are not synced to the API yet.
+The mobile app stores goals locally in SQLite and queues goal changes for the same idempotent sync endpoint. Goal progress and reading streaks are calculated on-device from completed local reading sessions.
 
 ## Database
 
@@ -40,7 +40,7 @@ The API creates its SQLite database at `DATABASE_PATH` (default `./data/quran-jo
 ### Offline synchronization
 
 - `POST /v1/reading/sync/batch` accepts 1–100 ordered operations under the `x-profile-id` partition.
-- Supported operations: `bookmark.upsert`, `bookmark.remove`, `progress.save`, `session.start`, `session.page`, and `session.finish`.
+- Supported operations: `bookmark.upsert`, `bookmark.remove`, `progress.save`, `goals.save`, `session.start`, `session.page`, and `session.finish`.
 - Every operation includes a stable `operationId`; the API stores a per-profile receipt so retries are idempotent.
 - Progress uses last-write-wins based on the client's ISO-8601 `updatedAt` timestamp. Bookmark removals use the natural key (edition, surah, ayah), so they work across devices with different local IDs.
 - Each item is validated independently. The response separates `applied`, `duplicates`, and `rejected` operation IDs.
