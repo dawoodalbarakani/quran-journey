@@ -8,7 +8,7 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
 export async function syncPendingReadingChanges(database: SQLiteDatabase): Promise<{ synced: number; rejected: number; pending: number }> {
   if (!API_URL) return { synced: 0, rejected: 0, pending: await countPending(database) };
   const rows = await database.getAllAsync<OutboxRow>(`SELECT id, operation_type AS operationType, payload_json AS payloadJson, attempts
-    FROM sync_outbox WHERE status='pending' ORDER BY created_at ASC LIMIT 50`);
+    FROM sync_outbox WHERE status='pending' ORDER BY created_at ASC, rowid ASC LIMIT 50`);
   if (rows.length === 0) return { synced: 0, rejected: 0, pending: 0 };
   const operations = rows.map((row) => ({ operationId: row.id, type: row.operationType, payload: JSON.parse(row.payloadJson) as Record<string, unknown> }));
   try {
