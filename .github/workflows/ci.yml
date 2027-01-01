@@ -44,7 +44,7 @@ jobs:
         run: npx --yes @expo/agent-cli@latest --help
         working-directory: apps/mobile
       - name: Check Expo SDK package compatibility
-        run: npx --yes @expo/agent-cli@latest doctor
+        run: npx expo install --check
         working-directory: apps/mobile
       - name: Generate Android native project
         run: npx --yes @expo/agent-cli@latest prebuild --platform android --no-install --clean
