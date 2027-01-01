@@ -1,0 +1,94 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+export const LOCAL_PROFILE_ID = 'local';
+
+export interface LocalReadingProgress {
+  profileId: string;
+  editionId: string;
+  pageNumber: number;
+  surah: number | null;
+  ayah: number | null;
+  updatedAt: string;
+}
+
+export interface LocalReadingBookmark {
+  id: string;
+  profileId: string;
+  editionId: string;
+  surah: number;
+  ayah: number;
+  createdAt: string;
+}
+
+export async function getReadingProgress(
+  database: SQLiteDatabase,
+  editionId: string,
+): Promise<LocalReadingProgress | null> {
+  return database.getFirstAsync<LocalReadingProgress>(
+    `SELECT profile_id AS profileId, edition_id AS editionId, page_number AS pageNumber,
+      surah, ayah, updated_at AS updatedAt
+     FROM reading_progress WHERE profile_id = ? AND edition_id = ?`,
+    LOCAL_PROFILE_ID,
+    editionId,
+  );
+}
+
+export async function saveReadingProgress(
+  database: SQLiteDatabase,
+  input: { editionId: string; pageNumber: number; surah?: number | null; ayah?: number | null },
+): Promise<void> {
+  if (!Number.isInteger(input.pageNumber) || input.pageNumber < 1 || input.pageNumber > 604) {
+    throw new RangeError('pageNumber must be between 1 and 604.');
+  }
+  if ((input.surah == null) !== (input.ayah == null)) {
+    throw new RangeError('surah and ayah must be provided together.');
+  }
+
+  await database.runAsync(`
+    INSERT INTO reading_progress (profile_id, edition_id, page_number, surah, ayah, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(profile_id, edition_id) DO UPDATE SET
+      page_number = excluded.page_number, surah = excluded.surah,
+      ayah = excluded.ayah, updated_at = excluded.updated_at
+  `, LOCAL_PROFILE_ID, input.editionId, input.pageNumber, input.surah ?? null, input.ayah ?? null, new Date().toISOString());
+}
+
+export async function addReadingBookmark(
+  database: SQLiteDatabase,
+  input: { editionId: string; surah: number; ayah: number },
+): Promise<LocalReadingBookmark> {
+  if (!Number.isInteger(input.surah) || input.surah < 1 || input.surah > 114) {
+    throw new RangeError('surah must be between 1 and 114.');
+  }
+  if (!Number.isInteger(input.ayah) || input.ayah < 1 || input.ayah > 286) {
+    throw new RangeError('ayah must be between 1 and 286.');
+  }
+
+  const existing = await database.getFirstAsync<LocalReadingBookmark>(`
+    SELECT id, profile_id AS profileId, edition_id AS editionId, surah, ayah, created_at AS createdAt
+    FROM reading_bookmarks
+    WHERE profile_id = ? AND edition_id = ? AND surah = ? AND ayah = ?
+  `, LOCAL_PROFILE_ID, input.editionId, input.surah, input.ayah);
+  if (existing) return existing;
+
+  const bookmark: LocalReadingBookmark = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    profileId: LOCAL_PROFILE_ID,
+    editionId: input.editionId,
+    surah: input.surah,
+    ayah: input.ayah,
+    createdAt: new Date().toISOString(),
+  };
+  await database.runAsync(`
+    INSERT INTO reading_bookmarks (id, profile_id, edition_id, surah, ayah, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `, bookmark.id, bookmark.profileId, bookmark.editionId, bookmark.surah, bookmark.ayah, bookmark.createdAt);
+  return bookmark;
+}
+
+export async function listReadingBookmarks(database: SQLiteDatabase): Promise<LocalReadingBookmark[]> {
+  return database.getAllAsync<LocalReadingBookmark>(`
+    SELECT id, profile_id AS profileId, edition_id AS editionId, surah, ayah, created_at AS createdAt
+    FROM reading_bookmarks WHERE profile_id = ? ORDER BY created_at DESC, id DESC
+  `, LOCAL_PROFILE_ID);
+}

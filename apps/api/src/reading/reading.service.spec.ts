@@ -7,24 +7,17 @@ describe('ReadingService', () => {
 
   beforeEach(() => {
     client = new Database(':memory:');
-    client.pragma('foreign_keys = ON');
     client.exec(`
       CREATE TABLE reading_bookmarks (
-        id TEXT PRIMARY KEY NOT NULL,
-        profile_id TEXT NOT NULL,
-        edition_id TEXT NOT NULL,
+        id TEXT PRIMARY KEY NOT NULL, profile_id TEXT NOT NULL, edition_id TEXT NOT NULL,
         surah INTEGER NOT NULL CHECK (surah BETWEEN 1 AND 114),
-        ayah INTEGER NOT NULL CHECK (ayah > 0),
-        created_at TEXT NOT NULL,
+        ayah INTEGER NOT NULL CHECK (ayah BETWEEN 1 AND 286), created_at TEXT NOT NULL,
         UNIQUE(profile_id, edition_id, surah, ayah)
       );
       CREATE TABLE reading_progress (
-        profile_id TEXT NOT NULL,
-        edition_id TEXT NOT NULL,
+        profile_id TEXT NOT NULL, edition_id TEXT NOT NULL,
         page_number INTEGER NOT NULL CHECK (page_number BETWEEN 1 AND 604),
-        surah INTEGER,
-        ayah INTEGER,
-        updated_at TEXT NOT NULL,
+        surah INTEGER, ayah INTEGER, updated_at TEXT NOT NULL,
         PRIMARY KEY(profile_id, edition_id)
       );
     `);
@@ -33,23 +26,18 @@ describe('ReadingService', () => {
 
   afterEach(() => client.close());
 
-  it('creates a bookmark and returns it in stable newest-first order', () => {
-    const bookmark = service.addBookmark({ profileId: 'device-a', editionId: 'hafs-kfgqpc-1441', surah: 2, ayah: 255 });
-    expect(bookmark).toMatchObject({ profileId: 'device-a', editionId: 'hafs-kfgqpc-1441', surah: 2, ayah: 255 });
+  it('creates an ayah bookmark and makes repeated saves idempotent', () => {
+    const input = { profileId: 'device-a', editionId: 'hafs-kfgqpc-1441', surah: 2, ayah: 255 };
+    const first = service.addBookmark(input);
+    expect(service.addBookmark(input).id).toBe(first.id);
     expect(service.listBookmarks('device-a')).toHaveLength(1);
   });
 
-  it('makes repeated bookmark creation idempotent', () => {
-    const input = { profileId: 'device-a', editionId: 'hafs-kfgqpc-1441', surah: 1, ayah: 1 };
-    expect(service.addBookmark(input).id).toBe(service.addBookmark(input).id);
-    expect(service.listBookmarks('device-a')).toHaveLength(1);
-  });
-
-  it('does not expose or delete another profile bookmark', () => {
-    const bookmark = service.addBookmark({ profileId: 'device-a', editionId: 'hafs-kfgqpc-1441', surah: 1, ayah: 1 });
+  it('isolates bookmarks by local profile', () => {
+    const saved = service.addBookmark({ profileId: 'device-a', editionId: 'hafs-kfgqpc-1441', surah: 1, ayah: 1 });
     expect(service.listBookmarks('device-b')).toHaveLength(0);
-    expect(service.removeBookmark('device-b', bookmark.id)).toBe(false);
-    expect(service.listBookmarks('device-a')).toHaveLength(1);
+    expect(service.removeBookmark('device-b', saved.id)).toBe(false);
+    expect(service.removeBookmark('device-a', saved.id)).toBe(true);
   });
 
   it('upserts reading progress per profile and edition', () => {
@@ -59,7 +47,8 @@ describe('ReadingService', () => {
     expect(service.getProgress('device-a', 'hafs-kfgqpc-1441')).toMatchObject({ pageNumber: 13 });
   });
 
-  it('rejects page numbers outside the pinned 604-page mushaf', () => {
+  it('rejects out-of-range pages and incomplete ayah references', () => {
     expect(() => service.saveProgress({ profileId: 'device-a', editionId: 'hafs-kfgqpc-1441', pageNumber: 605 })).toThrow('pageNumber');
+    expect(() => service.saveProgress({ profileId: 'device-a', editionId: 'hafs-kfgqpc-1441', pageNumber: 1, surah: 1 })).toThrow('provided together');
   });
 });

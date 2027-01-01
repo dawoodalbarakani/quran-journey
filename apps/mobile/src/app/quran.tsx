@@ -1,19 +1,45 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSQLiteContext } from 'expo-sqlite';
 import { QvpPageView } from '@quran.ws/qvp-react-native';
 import { colors, spacing } from '../theme/tokens';
 import { QURAN_ENGINE } from '../quran/engine-config';
 import { getLocalQuranPageUri } from '../quran/page-storage';
+import { addReadingBookmark, getReadingProgress, saveReadingProgress } from '../database/reading-repository';
 
 type SelectedAyah = { editionId: typeof QURAN_ENGINE.mushafId; surah: number; ayah: number } | null;
 
 export default function QuranScreen() {
+  const database = useSQLiteContext();
   const [pageNumber, setPageNumber] = useState(1);
   const [pageUri, setPageUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedAyah, setSelectedAyah] = useState<SelectedAyah>(null);
+  const [restored, setRestored] = useState(false);
+  const [bookmarkMessage, setBookmarkMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getReadingProgress(database, QURAN_ENGINE.mushafId)
+      .then((progress) => {
+        if (active && progress) setPageNumber(progress.pageNumber);
+      })
+      .catch(() => {
+        if (active) setBookmarkMessage('تعذر استعادة موضع القراءة المحفوظ.');
+      })
+      .finally(() => {
+        if (active) setRestored(true);
+      });
+    return () => { active = false; };
+  }, [database]);
+
+  useEffect(() => {
+    if (!restored) return;
+    saveReadingProgress(database, { editionId: QURAN_ENGINE.mushafId, pageNumber })
+      .catch(() => setBookmarkMessage('تعذر حفظ موضع القراءة على هذا الجهاز.'));
+  }, [database, pageNumber, restored]);
 
   useEffect(() => {
     let active = true;
@@ -22,25 +48,30 @@ export default function QuranScreen() {
     setPageUri(null);
 
     getLocalQuranPageUri(pageNumber)
-      .then((uri) => {
-        if (active) setPageUri(uri);
-      })
+      .then((uri) => { if (active) setPageUri(uri); })
       .catch((cause: unknown) => {
         if (active) setError(cause instanceof Error ? cause.message : 'تعذر تحميل صفحة المصحف.');
       })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      .finally(() => { if (active) setLoading(false); });
 
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [pageNumber]);
 
   const movePage = useCallback((delta: number) => {
     setPageNumber((current) => Math.min(QURAN_ENGINE.pageCount, Math.max(1, current + delta)));
     setSelectedAyah(null);
+    setBookmarkMessage('');
   }, []);
+
+  const saveBookmark = useCallback(async () => {
+    if (!selectedAyah) return;
+    try {
+      await addReadingBookmark(database, selectedAyah);
+      setBookmarkMessage('تم حفظ الإشارة المرجعية على هذا الجهاز.');
+    } catch {
+      setBookmarkMessage('تعذر حفظ الإشارة المرجعية.');
+    }
+  }, [database, selectedAyah]);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -93,6 +124,12 @@ export default function QuranScreen() {
         <Text style={styles.selection} numberOfLines={1}>
           {selectedAyah ? `السورة ${selectedAyah.surah} · الآية ${selectedAyah.ayah}` : 'المس كلمة من المصحف لتحديد موضع الآية'}
         </Text>
+        {selectedAyah && (
+          <Pressable accessibilityRole="button" onPress={saveBookmark} style={styles.bookmarkButton}>
+            <Text style={styles.bookmarkText}>حفظ الإشارة المرجعية</Text>
+          </Pressable>
+        )}
+        {!!bookmarkMessage && <Text style={styles.message}>{bookmarkMessage}</Text>}
         <Text style={styles.source}>رسم مصحف المدينة · رواية حفص · Quran.ws</Text>
       </View>
     </SafeAreaView>
@@ -124,5 +161,8 @@ const styles = StyleSheet.create({
   retryText: { color: '#ffffff', fontWeight: '600' },
   footer: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, alignItems: 'center', gap: 4 },
   selection: { color: colors.foreground, fontSize: 13, minHeight: 18 },
+  bookmarkButton: { backgroundColor: colors.brand, borderRadius: 8, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  bookmarkText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  message: { color: colors.muted, fontSize: 11 },
   source: { color: colors.muted, fontSize: 11 },
 });

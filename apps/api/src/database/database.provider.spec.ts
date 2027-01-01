@@ -4,17 +4,34 @@ import { join } from 'node:path';
 import { createDatabase } from './database.provider';
 
 describe('createDatabase', () => {
-  it('creates a SQLite database with foreign keys and WAL enabled', () => {
+  it('runs the reading migration once and supports in-memory databases', () => {
     const directory = mkdtempSync(join(tmpdir(), 'quran-journey-'));
     const path = join(directory, 'test.sqlite');
     const { client } = createDatabase(path);
-
     try {
       expect(client.pragma('foreign_keys', { simple: true })).toBe(1);
       expect(client.pragma('journal_mode', { simple: true })).toBe('wal');
+      expect(client.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'reading_bookmarks'").get()).toBeTruthy();
+      expect(client.prepare("SELECT count(*) AS count FROM schema_migrations WHERE name = '0001_reading_library'").get()).toMatchObject({ count: 1 });
     } finally {
       client.close();
+    }
+
+    const reopened = createDatabase(path);
+    try {
+      expect(reopened.client.prepare("SELECT count(*) AS count FROM schema_migrations WHERE name = '0001_reading_library'").get()).toMatchObject({ count: 1 });
+    } finally {
+      reopened.client.close();
       rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('supports isolated in-memory databases', () => {
+    const { client } = createDatabase(':memory:');
+    try {
+      expect(client.prepare('SELECT count(*) AS count FROM reading_bookmarks').get()).toMatchObject({ count: 0 });
+    } finally {
+      client.close();
     }
   });
 });

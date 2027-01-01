@@ -1,7 +1,31 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const schemaMigrations = sqliteTable('schema_migrations', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   name: text('name').notNull().unique(),
-  appliedAt: integer('applied_at', { mode: 'timestamp' }).notNull(),
+  appliedAt: integer('applied_at').notNull(),
 });
+
+export const readingBookmarks = sqliteTable('reading_bookmarks', {
+  id: text('id').primaryKey().notNull(),
+  profileId: text('profile_id').notNull(),
+  editionId: text('edition_id').notNull(),
+  surah: integer('surah').notNull(),
+  ayah: integer('ayah').notNull(),
+  createdAt: text('created_at').notNull(),
+}, (table) => ({
+  profileEditionAyah: uniqueIndex('reading_bookmarks_profile_edition_ayah').on(
+    table.profileId, table.editionId, table.surah, table.ayah,
+  ),
+}));
+
+export const readingProgress = sqliteTable('reading_progress', {
+  profileId: text('profile_id').notNull(),
+  editionId: text('edition_id').notNull(),
+  pageNumber: integer('page_number').notNull(),
+  surah: integer('surah'),
+  ayah: integer('ayah'),
+  updatedAt: text('updated_at').notNull(),
+}, (table) => ({
+  profileEdition: uniqueIndex('reading_progress_profile_edition').on(table.profileId, table.editionId),
+}));
