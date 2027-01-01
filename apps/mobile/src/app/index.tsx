@@ -35,6 +35,11 @@ export default function HomeScreen() {
         <View style={styles.progressTrack}><View style={[styles.progressFill, { width: (overview?.minutesProgress ?? 0) + "%" }]} /></View>
         <Text style={styles.streakText}>سلسلة القراءة الحالية: {overview?.currentStreak ?? 0} يوم · أفضل سلسلة: {overview?.bestStreak ?? 0} يوم</Text>
       </View>
+      <Link href="/history" asChild>
+        <Pressable accessibilityRole="button" style={styles.historyButton}>
+          <Text style={styles.historyButtonText}>تقويم القراءة وسجل الإنجاز</Text>
+        </Pressable>
+      </Link>
       <Link href="/quran" asChild>
         <Pressable accessibilityRole="button" style={styles.readerButton}>
           <Text style={styles.readerButtonText}>ابدأ القراءة</Text>
@@ -65,6 +70,8 @@ const styles = StyleSheet.create({
   progressTrack: { height: 7, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.border },
   progressFill: { height: 7, borderRadius: 8, backgroundColor: colors.brand },
   streakText: { color: colors.foreground, fontSize: 12, fontWeight: '600', textAlign: 'center', marginTop: spacing.xs },
+  historyButton: { marginTop: spacing.md, minHeight: 46, minWidth: 220, borderRadius: 12, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg },
+  historyButtonText: { color: colors.brand, fontSize: 14, fontWeight: '700' },
   readerButton: { marginTop: spacing.xl, minHeight: 52, minWidth: 180, borderRadius: 14, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl },
   readerButtonText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
   stats: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xl, marginBottom: spacing.sm },
