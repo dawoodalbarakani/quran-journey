@@ -7,7 +7,7 @@ import { QvpPageView } from '@quran.ws/qvp-react-native';
 import { colors, spacing } from '../theme/tokens';
 import { QURAN_ENGINE } from '../quran/engine-config';
 import { getLocalQuranPageUri } from '../quran/page-storage';
-import { addReadingBookmark, getReadingProgress, saveReadingProgress } from '../database/reading-repository';
+import { addReadingBookmark, finishReadingSession, getReadingProgress, recordSessionPage, saveReadingProgress, startReadingSession } from '../database/reading-repository';
 
 type SelectedAyah = { editionId: typeof QURAN_ENGINE.mushafId; surah: number; ayah: number } | null;
 
@@ -20,6 +20,7 @@ export default function QuranScreen() {
   const [selectedAyah, setSelectedAyah] = useState<SelectedAyah>(null);
   const [restored, setRestored] = useState(false);
   const [bookmarkMessage, setBookmarkMessage] = useState('');
+  const [sessionId, setSessionId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -35,6 +36,29 @@ export default function QuranScreen() {
       });
     return () => { active = false; };
   }, [database]);
+
+  useEffect(() => {
+    if (!restored) return;
+    let active = true;
+    let createdSessionId: string | null = null;
+    startReadingSession(database, QURAN_ENGINE.mushafId, pageNumber)
+      .then((id) => {
+        createdSessionId = id;
+        if (active) setSessionId(id);
+        else void finishReadingSession(database, id);
+      })
+      .catch(() => setBookmarkMessage('تعذر تسجيل جلسة القراءة على هذا الجهاز.'));
+    return () => {
+      active = false;
+      if (createdSessionId) void finishReadingSession(database, createdSessionId);
+    };
+  }, [database, restored]);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    recordSessionPage(database, sessionId, pageNumber)
+      .catch(() => setBookmarkMessage('تعذر تحديث إحصائيات جلسة القراءة.'));
+  }, [database, pageNumber, sessionId]);
 
   useEffect(() => {
     if (!restored) return;
