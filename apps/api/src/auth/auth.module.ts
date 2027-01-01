@@ -7,7 +7,10 @@ import { AuthGuard } from './auth.guard';
 
 @Module({
   controllers: [AuthController],
-  providers: [\n    { provide: AuthService, inject: [DATABASE], useFactory: (database: DatabaseHandle) => new AuthService(database.client) },\n    AuthGuard,\n  ],
+  providers: [
+    { provide: AuthService, inject: [DATABASE], useFactory: (database: DatabaseHandle) => new AuthService(database.client) },
+    AuthGuard,
+  ],
   exports: [AuthService, AuthGuard],
 })
 export class AuthModule {}
