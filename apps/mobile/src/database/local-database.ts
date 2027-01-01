@@ -54,4 +54,11 @@ export async function initializeLocalDatabase(database: SQLiteDatabase): Promise
       ON CONFLICT(key) DO UPDATE SET value=excluded.value;
     `);
   });
+  const syncProfile = await database.getFirstAsync<{ value: string }>(
+    "SELECT value FROM app_metadata WHERE key='sync_profile_id'",
+  );
+  if (!syncProfile?.value) {
+    const profileId = `device-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    await database.runAsync("INSERT OR IGNORE INTO app_metadata(key,value) VALUES('sync_profile_id',?)", profileId);
+  }
 }
