@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -130,6 +131,7 @@ export default function QuranScreen() {
           </Pressable>
         )}
         {!!bookmarkMessage && <Text style={styles.message}>{bookmarkMessage}</Text>}
+        <Link href="/bookmarks" style={styles.bookmarksLink}>عرض الإشارات المرجعية</Link>
         <Text style={styles.source}>رسم مصحف المدينة · رواية حفص · Quran.ws</Text>
       </View>
     </SafeAreaView>
@@ -165,4 +167,5 @@ const styles = StyleSheet.create({
   bookmarkText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   message: { color: colors.muted, fontSize: 11 },
   source: { color: colors.muted, fontSize: 11 },
+  bookmarksLink: { color: colors.brand, fontSize: 12, fontWeight: '600', paddingVertical: spacing.xs },
 });
