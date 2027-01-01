@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const LOCAL_DATABASE_SCHEMA_VERSION = 2;
+export const LOCAL_DATABASE_SCHEMA_VERSION = 3;
 
 export async function initializeLocalDatabase(database: SQLiteDatabase): Promise<void> {
   await database.execAsync(`
@@ -36,7 +36,13 @@ export async function initializeLocalDatabase(database: SQLiteDatabase): Promise
         page_number INTEGER NOT NULL CHECK(page_number BETWEEN 1 AND 604),
         visited_at TEXT NOT NULL, PRIMARY KEY(session_id, page_number)
       );
-      INSERT INTO app_metadata(key,value) VALUES('reading_schema_version','2')
+      CREATE TABLE IF NOT EXISTS reading_goals (
+        profile_id TEXT PRIMARY KEY NOT NULL,
+        target_pages INTEGER NOT NULL DEFAULT 5 CHECK(target_pages BETWEEN 1 AND 604),
+        target_minutes INTEGER NOT NULL DEFAULT 15 CHECK(target_minutes BETWEEN 1 AND 1440),
+        updated_at TEXT NOT NULL
+      );
+      INSERT INTO app_metadata(key,value) VALUES('reading_schema_version','3')
       ON CONFLICT(key) DO UPDATE SET value=excluded.value;
     `);
   });
