@@ -71,7 +71,19 @@ export async function signIn(input: { email: string; password: string; register?
   return saveSession(await response.json() as AuthResponse);
 }
 
+let refreshInFlight: Promise<AuthSession | null> | null = null;
+
 async function refreshSession(): Promise<AuthSession | null> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = performRefreshSession();
+  try {
+    return await refreshInFlight;
+  } finally {
+    refreshInFlight = null;
+  }
+}
+
+async function performRefreshSession(): Promise<AuthSession | null> {
   const current = await getStoredAuthSession();
   if (!current || !API_URL) return null;
   const response = await fetch(`${API_URL}/v1/auth/refresh`, {

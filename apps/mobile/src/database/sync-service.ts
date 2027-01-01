@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { authenticatedFetch, isReadingSyncEnabled } from '../auth/auth-service';
+import { authenticatedFetch, getStoredAuthSession, isReadingSyncEnabled } from '../auth/auth-service';
 
 interface OutboxRow { id: string; operationType: string; payloadJson: string; attempts: number; }
 interface SyncResponse { applied: string[]; duplicates: string[]; rejected: Array<{ operationId: string; message: string }>; }
@@ -28,6 +28,9 @@ export async function syncPendingReadingChanges(database: SQLiteDatabase): Promi
   if (!API_URL || !(await isReadingSyncEnabled())) {
     return { synced: 0, rejected: 0, pending: await countPending(database), pulled: 0, cursor: await readCursor(database) };
   }
+  const session = await getStoredAuthSession();
+  if (!session) throw new Error('يلزم تسجيل الدخول قبل مزامنة القراءة.');
+  await bindSyncToAccount(database, session.user.id);
   let synced = 0;
   let rejected = 0;
   const rows = await database.getAllAsync<OutboxRow>(`SELECT id, operation_type AS operationType, payload_json AS payloadJson, attempts
@@ -92,6 +95,23 @@ export async function syncPendingReadingChanges(database: SQLiteDatabase): Promi
   await database.runAsync(`INSERT INTO app_metadata(key,value) VALUES('reading_sync_last_success_at',?)
     ON CONFLICT(key) DO UPDATE SET value=excluded.value`, lastSuccessAt);
   return { synced, rejected, pending: await countPending(database), pulled, cursor };
+}
+
+async function bindSyncToAccount(database: SQLiteDatabase, accountId: string): Promise<void> {
+  await database.withTransactionAsync(async () => {
+    const current = await database.getFirstAsync<{ value: string }>(
+      "SELECT value FROM app_metadata WHERE key='reading_sync_account_id'",
+    );
+    if (current && current.value !== accountId) {
+      throw new Error('بيانات القراءة المحلية مرتبطة بحساب آخر. أوقف المزامنة لهذا الحساب قبل تبديل الحساب؛ لن تُرفع البيانات إلى الحساب الجديد تلقائياً.');
+    }
+    if (!current) {
+      await database.runAsync(
+        "INSERT INTO app_metadata(key,value) VALUES('reading_sync_account_id',?)",
+        accountId,
+      );
+    }
+  });
 }
 
 async function applyRemoteChanges(database: SQLiteDatabase, changes: RemoteChange[], nextCursor: number): Promise<void> {
