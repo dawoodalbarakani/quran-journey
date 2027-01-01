@@ -26,6 +26,14 @@ describe('createDatabase', () => {
     }
   });
 
+  it('creates the sync operation receipt table and records its migration', () => {
+    const { client } = createDatabase(':memory:');
+    try {
+      expect(client.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sync_operations'").get()).toBeTruthy();
+      expect(client.prepare("SELECT count(*) AS count FROM schema_migrations WHERE name = '0004_reading_sync'").get()).toMatchObject({ count: 1 });
+    } finally { client.close(); }
+  });
+
   it('supports isolated in-memory databases', () => {
     const { client } = createDatabase(':memory:');
     try {
