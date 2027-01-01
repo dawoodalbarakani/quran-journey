@@ -38,7 +38,7 @@ export async function startReadingSession(database: SQLiteDatabase, editionId: s
   const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const now = new Date().toISOString();
   await database.runAsync('INSERT INTO reading_sessions(id,profile_id,edition_id,started_at,start_page,end_page) VALUES(?,?,?,?,?,?)',
-    id,LOCAL_PROFILE_ID,editionId,pageNumber,now,pageNumber);
+    id,LOCAL_PROFILE_ID,editionId,now,pageNumber,pageNumber);
   await recordSessionPage(database,id,pageNumber);
   return id;
 }
@@ -55,9 +55,9 @@ export async function finishReadingSession(database: SQLiteDatabase,sessionId: s
 }
 export async function getDailyReadingStats(database: SQLiteDatabase,date = new Date().toISOString().slice(0,10)): Promise<DailyReadingStats> {
   const row = await database.getFirstAsync<{sessions:number;pagesRead:number;durationMs:number}>(`
-    SELECT COUNT(DISTINCT s.id) AS sessions, COUNT(p.page_number) AS pagesRead,
+    SELECT COUNT(*) AS sessions,
+      COALESCE(SUM((SELECT COUNT(*) FROM reading_session_pages p WHERE p.session_id=s.id)),0) AS pagesRead,
       COALESCE(SUM(MAX(0,(julianday(s.ended_at)-julianday(s.started_at))*86400000)),0) AS durationMs
-    FROM reading_sessions s LEFT JOIN reading_session_pages p ON p.session_id=s.id
-    WHERE s.profile_id=? AND s.ended_at IS NOT NULL AND date(s.started_at)=?`,LOCAL_PROFILE_ID,date);
+    FROM reading_sessions s WHERE s.profile_id=? AND s.ended_at IS NOT NULL AND date(s.started_at)=?`,LOCAL_PROFILE_ID,date);
   return {date,sessions:row?.sessions ?? 0,pagesRead:row?.pagesRead ?? 0,durationMs:Math.round(row?.durationMs ?? 0)};
 }
