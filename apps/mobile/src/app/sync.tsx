@@ -36,7 +36,7 @@ export default function SyncScreen() {
   }, [database]));
 
   const syncNow = useCallback(async () => {
-    if (!isReadingSyncConfigured || syncing) return;
+    if (!isReadingSyncConfigured || !syncEnabled || syncing) return;
     setSyncing(true);
     setMessage('');
     try {
@@ -49,10 +49,10 @@ export default function SyncScreen() {
     } finally {
       setSyncing(false);
     }
-  }, [database, refresh, syncing]);
+  }, [database, refresh, syncEnabled, syncing]);
 
   const retryFailed = useCallback(async () => {
-    if (syncing) return;
+    if (!syncEnabled || syncing) return;
     setSyncing(true);
     setMessage('');
     try {
@@ -68,7 +68,7 @@ export default function SyncScreen() {
     } finally {
       setSyncing(false);
     }
-  }, [database, refresh, syncing]);
+  }, [database, refresh, syncEnabled, syncing]);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -98,7 +98,7 @@ export default function SyncScreen() {
           <Text style={styles.primaryText}>{syncing ? 'جارٍ المزامنة…' : 'مزامنة الآن'}</Text>
         </Pressable>
         {status?.failed ? (
-          <Pressable accessibilityRole="button" disabled={!isReadingSyncConfigured || syncing} onPress={retryFailed} style={[styles.secondaryButton, (!isReadingSyncConfigured || syncing) && styles.disabled]}>
+          <Pressable accessibilityRole="button" disabled={!isReadingSyncConfigured || !syncEnabled || syncing} onPress={retryFailed} style={[styles.secondaryButton, (!isReadingSyncConfigured || !syncEnabled || syncing) && styles.disabled]}>
             <Text style={styles.secondaryText}>إعادة محاولة العمليات المرفوضة ({status.failed})</Text>
           </Pressable>
         ) : null}
@@ -110,7 +110,7 @@ export default function SyncScreen() {
             <Text style={styles.errorMeta}>عدد المحاولات: {item.attempts}</Text>
           </View>
         ))}
-        <Text style={styles.notice}>حالياً لكل تثبيت معرّف تقسيم مستقل لتجنب دمج بيانات التثبيتات المجهولة افتراضياً. هذا المعرّف ليس مصادقة ولا يثبت ملكية الحساب؛ مزامنة أجهزة الحساب الواحد تتطلب تسجيل الدخول وربط الأجهزة بهوية موثّقة.</Text>
+        <Text style={styles.notice}>تُحفظ القراءة محلياً أولاً. لا تُرفع بيانات هذا الجهاز إلا بعد تسجيل الدخول وتفعيل الموافقة الصريحة من صفحة الحساب. عند تفعيلها، تُربط التغييرات بهوية الحساب وتصبح متاحة للأجهزة الأخرى المسجلة في الحساب.</Text>
       </ScrollView>
     </SafeAreaView>
   );
