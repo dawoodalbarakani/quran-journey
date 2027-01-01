@@ -3,7 +3,7 @@ import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 
 const textValue = (value: string, field: string) => {
-  if (typeof value !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)
+  if (typeof value !== 'string' || !value.trim() || value.length > 128) throw new BadRequestException(`${field} is invalid.`);
   return value.trim();
 };
 const pageValue = (value: number) => {
@@ -11,7 +11,7 @@ const pageValue = (value: number) => {
   return value;
 };
 const dateValue = (value: string, field: string) => {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)
+  if (typeof value !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)
     || Number.isNaN(Date.parse(`${value}T00:00:00.000Z`))
     || new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) !== value) {
     throw new BadRequestException(`${field} must be a valid YYYY-MM-DD date.`);
