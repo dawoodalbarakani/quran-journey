@@ -43,6 +43,7 @@ describe('AuthService', () => {
     const initial = auth.register({email:'reader@example.com',password:'a-very-long-password'});
     auth.logout(initial.refreshToken);
     expect(() => auth.refresh(initial.refreshToken)).toThrow('invalid or expired');
+    expect(() => auth.verifyAccessToken(initial.accessToken)).toThrow('device was revoked');
     jest.useFakeTimers().setSystemTime(Date.now() + 16 * 60 * 1000);
     try { expect(() => auth.verifyAccessToken(initial.accessToken)).toThrow('invalid or expired'); }
     finally { jest.useRealTimers(); }
