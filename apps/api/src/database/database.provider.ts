@@ -62,3 +62,12 @@ export function createDatabase(databasePath = process.env.DATABASE_PATH ?? './da
   migrate(client);
   return { client, db: drizzle(client) };
 }
+
+const GOALS_MIGRATION = `
+  CREATE TABLE IF NOT EXISTS reading_goals (
+    profile_id TEXT PRIMARY KEY NOT NULL,
+    target_pages INTEGER NOT NULL DEFAULT 5 CHECK(target_pages BETWEEN 1 AND 604),
+    target_minutes INTEGER NOT NULL DEFAULT 15 CHECK(target_minutes BETWEEN 1 AND 1440),
+    updated_at TEXT NOT NULL
+  );
+`;
