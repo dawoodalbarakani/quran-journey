@@ -44,6 +44,20 @@ const SYNC_MIGRATION = `
   CREATE INDEX IF NOT EXISTS sync_operations_profile_applied ON sync_operations(profile_id, applied_at DESC);
 `;
 
+const SYNC_CHANGES_MIGRATION = `
+  CREATE TABLE IF NOT EXISTS reading_sync_changes (
+    cursor INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    operation_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(profile_id, operation_id)
+  );
+  CREATE INDEX IF NOT EXISTS reading_sync_changes_profile_cursor
+    ON reading_sync_changes(profile_id, cursor);
+`;
+
 function migrate(client: Database.Database): void {
   client.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, applied_at INTEGER NOT NULL
@@ -60,6 +74,7 @@ function migrate(client: Database.Database): void {
   apply('0002_reading_sessions', SESSIONS_MIGRATION);
   apply('0003_reading_goals', GOALS_MIGRATION);
   apply('0004_reading_sync', SYNC_MIGRATION);
+  apply('0005_reading_sync_changes', SYNC_CHANGES_MIGRATION);
 }
 
 export function createDatabase(databasePath = process.env.DATABASE_PATH ?? './data/quran-journey.sqlite'): DatabaseHandle {
