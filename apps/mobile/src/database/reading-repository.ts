@@ -8,6 +8,15 @@ export interface ReadingGoals { targetPages: number; targetMinutes: number; upda
 export interface ReadingStreaks { currentStreak: number; bestStreak: number; }
 export interface DailyReadingOverview extends DailyReadingStats, ReadingGoals, ReadingStreaks { pagesProgress: number; minutesProgress: number; }
 
+
+async function enqueueSyncOperation(database: SQLiteDatabase, type: string, payload: unknown): Promise<void> {
+  const operationId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  await database.runAsync(
+    'INSERT INTO sync_outbox(id,operation_type,payload_json,created_at,status,attempts) VALUES(?,?,?,?,?,0)',
+    operationId, type, JSON.stringify(payload), new Date().toISOString(), 'pending',
+  );
+}
+
 export async function getReadingProgress(database: SQLiteDatabase, editionId: string): Promise<LocalReadingProgress | null> {
   return database.getFirstAsync<LocalReadingProgress>(`SELECT profile_id AS profileId, edition_id AS editionId, page_number AS pageNumber,
     surah, ayah, updated_at AS updatedAt FROM reading_progress WHERE profile_id = ? AND edition_id = ?`, LOCAL_PROFILE_ID, editionId);
@@ -15,9 +24,13 @@ export async function getReadingProgress(database: SQLiteDatabase, editionId: st
 export async function saveReadingProgress(database: SQLiteDatabase, input: { editionId: string; pageNumber: number; surah?: number | null; ayah?: number | null }): Promise<void> {
   if (!Number.isInteger(input.pageNumber) || input.pageNumber < 1 || input.pageNumber > 604) throw new RangeError('pageNumber must be between 1 and 604.');
   if ((input.surah == null) !== (input.ayah == null)) throw new RangeError('surah and ayah must be provided together.');
+  const updatedAt = new Date().toISOString();
+  await database.withTransactionAsync(async () => {
   await database.runAsync(`INSERT INTO reading_progress(profile_id,edition_id,page_number,surah,ayah,updated_at) VALUES(?,?,?,?,?,?)
     ON CONFLICT(profile_id,edition_id) DO UPDATE SET page_number=excluded.page_number,surah=excluded.surah,ayah=excluded.ayah,updated_at=excluded.updated_at`,
-    LOCAL_PROFILE_ID,input.editionId,input.pageNumber,input.surah ?? null,input.ayah ?? null,new Date().toISOString());
+    LOCAL_PROFILE_ID,input.editionId,input.pageNumber,input.surah ?? null,input.ayah ?? null,updatedAt);
+  await enqueueSyncOperation(database, 'progress.save', { editionId: input.editionId, pageNumber: input.pageNumber, surah: input.surah ?? null, ayah: input.ayah ?? null, updatedAt });
+  });
 }
 export async function addReadingBookmark(database: SQLiteDatabase, input: { editionId: string; surah: number; ayah: number }): Promise<LocalReadingBookmark> {
   if (!Number.isInteger(input.surah) || input.surah < 1 || input.surah > 114) throw new RangeError('surah must be between 1 and 114.');
@@ -27,15 +40,23 @@ export async function addReadingBookmark(database: SQLiteDatabase, input: { edit
   if (existing) return existing;
   const bookmark: LocalReadingBookmark = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, profileId: LOCAL_PROFILE_ID,
     editionId: input.editionId,surah: input.surah,ayah: input.ayah,createdAt: new Date().toISOString() };
-  await database.runAsync('INSERT INTO reading_bookmarks(id,profile_id,edition_id,surah,ayah,created_at) VALUES(?,?,?,?,?,?)',
-    bookmark.id,bookmark.profileId,bookmark.editionId,bookmark.surah,bookmark.ayah,bookmark.createdAt);
+  await database.withTransactionAsync(async () => {
+    await database.runAsync('INSERT INTO reading_bookmarks(id,profile_id,edition_id,surah,ayah,created_at) VALUES(?,?,?,?,?,?)',
+      bookmark.id,bookmark.profileId,bookmark.editionId,bookmark.surah,bookmark.ayah,bookmark.createdAt);
+    await enqueueSyncOperation(database, 'bookmark.upsert', { id: bookmark.id, editionId: bookmark.editionId, surah: bookmark.surah, ayah: bookmark.ayah, createdAt: bookmark.createdAt });
+  });
   return bookmark;
 }
 export async function listReadingBookmarks(database: SQLiteDatabase): Promise<LocalReadingBookmark[]> {
   return database.getAllAsync<LocalReadingBookmark>('SELECT id,profile_id AS profileId,edition_id AS editionId,surah,ayah,created_at AS createdAt FROM reading_bookmarks WHERE profile_id=? ORDER BY created_at DESC,id DESC',LOCAL_PROFILE_ID);
 }
 export async function removeReadingBookmark(database: SQLiteDatabase,id: string): Promise<void> {
-  await database.runAsync('DELETE FROM reading_bookmarks WHERE profile_id=? AND id=?',LOCAL_PROFILE_ID,id);
+  const bookmark = await database.getFirstAsync<LocalReadingBookmark>('SELECT id,profile_id AS profileId,edition_id AS editionId,surah,ayah,created_at AS createdAt FROM reading_bookmarks WHERE profile_id=? AND id=?',LOCAL_PROFILE_ID,id);
+  if (!bookmark) return;
+  await database.withTransactionAsync(async () => {
+    await database.runAsync('DELETE FROM reading_bookmarks WHERE profile_id=? AND id=?',LOCAL_PROFILE_ID,id);
+    await enqueueSyncOperation(database, 'bookmark.remove', { id });
+  });
 }
 export async function startReadingSession(database: SQLiteDatabase, editionId: string, pageNumber: number): Promise<string> {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
