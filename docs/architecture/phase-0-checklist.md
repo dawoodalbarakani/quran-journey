@@ -18,9 +18,9 @@
 - [x] Add GitHub Actions CI workflow for install, typecheck, SDK compatibility, and API tests.
 - [x] Add API health endpoint.
 - [ ] Add API OpenAPI/Swagger bootstrap.
-- [ ] Complete mobile RTL foundation, theme tokens, and navigation shell.
+- [x] Add initial mobile RTL support, theme tokens, and Expo Router navigation shell.
 - [x] Add initial server SQLite connection provider with foreign keys, WAL, and busy timeout.
-- [ ] Add mobile SQLite initialization and migrations.
+- [x] Add mobile SQLite initialization for local metadata and database pragmas; versioned domain migrations remain in Phase 1.
 - [ ] Verify clean install, both app boot paths, and CI on GitHub Actions.
 
 ## Exit criteria
