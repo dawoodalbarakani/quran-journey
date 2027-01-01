@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -37,10 +37,11 @@ export default function QuranScreen() {
     return () => { active = false; };
   }, [database]);
 
-  useEffect(() => {
-    if (!restored) return;
+  useFocusEffect(useCallback(() => {
+    if (!restored) return undefined;
     let active = true;
     let createdSessionId: string | null = null;
+    setSessionId(null);
     startReadingSession(database, QURAN_ENGINE.mushafId, pageNumber)
       .then((id) => {
         createdSessionId = id;
@@ -50,9 +51,10 @@ export default function QuranScreen() {
       .catch(() => setBookmarkMessage('تعذر تسجيل جلسة القراءة على هذا الجهاز.'));
     return () => {
       active = false;
+      setSessionId(null);
       if (createdSessionId) void finishReadingSession(database, createdSessionId);
     };
-  }, [database, restored]);
+  }, [database, restored]));
 
   useEffect(() => {
     if (!sessionId) return;
