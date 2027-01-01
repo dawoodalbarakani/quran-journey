@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "رِحلة",
+    "slug": "quran-journey",
+    "scheme": "quranjourney",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "plugins": ["expo-router", "expo-sqlite", "expo-secure-store"],
+    "experiments": { "typedRoutes": true },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.momken.quranjourney" },
+    "android": { "package": "com.momken.quranjourney" }
+  }
+}
