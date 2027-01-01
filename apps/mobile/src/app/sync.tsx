@@ -92,7 +92,7 @@ export default function SyncScreen() {
           <Text style={styles.primaryText}>{syncing ? 'جارٍ المزامنة…' : 'مزامنة الآن'}</Text>
         </Pressable>
         {status?.failed ? (
-          <Pressable accessibilityRole="button" disabled={syncing} onPress={retryFailed} style={[styles.secondaryButton, syncing && styles.disabled]}>
+          <Pressable accessibilityRole="button" disabled={!isReadingSyncConfigured || syncing} onPress={retryFailed} style={[styles.secondaryButton, (!isReadingSyncConfigured || syncing) && styles.disabled]}>
             <Text style={styles.secondaryText}>إعادة محاولة العمليات المرفوضة ({status.failed})</Text>
           </Pressable>
         ) : null}
