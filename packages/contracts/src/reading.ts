@@ -68,3 +68,15 @@ export interface ReadingSyncBatchResponse {
   duplicates: string[];
   rejected: Array<{ operationId: string; message: string }>;
 }
+
+export interface ReadingSyncChange {
+  cursor: number;
+  operationId: string;
+  type: ReadingSyncOperation['type'];
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+export interface ReadingSyncChangesResponse {
+  changes: ReadingSyncChange[];
+  nextCursor: number;
+}
