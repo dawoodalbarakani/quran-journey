@@ -50,7 +50,7 @@ export class ReadingSessionsService {
   daily(profileInput: string, dateInput?: string) {
     const profileId = textValue(profileInput, 'profileId');
     const date = dateInput ?? new Date().toISOString().slice(0, 10);
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) throw new BadRequestException('date must use YYYY-MM-DD.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) throw new BadRequestException('date must use YYYY-MM-DD.');
     const rows = this.client.prepare(`
       SELECT s.id, s.started_at AS startedAt, s.ended_at AS endedAt,
         COUNT(p.page_number) AS pagesRead,
