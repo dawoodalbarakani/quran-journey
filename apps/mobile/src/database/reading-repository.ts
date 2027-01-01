@@ -4,6 +4,9 @@ export const LOCAL_PROFILE_ID = 'local';
 export interface LocalReadingProgress { profileId: string; editionId: string; pageNumber: number; surah: number | null; ayah: number | null; updatedAt: string; }
 export interface LocalReadingBookmark { id: string; profileId: string; editionId: string; surah: number; ayah: number; createdAt: string; }
 export interface DailyReadingStats { date: string; sessions: number; pagesRead: number; durationMs: number; }
+export interface ReadingGoals { targetPages: number; targetMinutes: number; updatedAt?: string; }
+export interface ReadingStreaks { currentStreak: number; bestStreak: number; }
+export interface DailyReadingOverview extends DailyReadingStats, ReadingGoals, ReadingStreaks { pagesProgress: number; minutesProgress: number; }
 
 export async function getReadingProgress(database: SQLiteDatabase, editionId: string): Promise<LocalReadingProgress | null> {
   return database.getFirstAsync<LocalReadingProgress>(`SELECT profile_id AS profileId, edition_id AS editionId, page_number AS pageNumber,
@@ -53,11 +56,76 @@ export async function recordSessionPage(database: SQLiteDatabase,sessionId: stri
 export async function finishReadingSession(database: SQLiteDatabase,sessionId: string): Promise<void> {
   await database.runAsync('UPDATE reading_sessions SET ended_at=? WHERE id=? AND ended_at IS NULL',new Date().toISOString(),sessionId);
 }
-export async function getDailyReadingStats(database: SQLiteDatabase,date = new Date().toISOString().slice(0,10)): Promise<DailyReadingStats> {
+export function getLocalDateString(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export async function getDailyReadingStats(database: SQLiteDatabase,date = getLocalDateString()): Promise<DailyReadingStats> {
   const row = await database.getFirstAsync<{sessions:number;pagesRead:number;durationMs:number}>(`
     SELECT COUNT(*) AS sessions,
       COALESCE(SUM((SELECT COUNT(*) FROM reading_session_pages p WHERE p.session_id=s.id)),0) AS pagesRead,
       COALESCE(SUM(MAX(0,(julianday(s.ended_at)-julianday(s.started_at))*86400000)),0) AS durationMs
-    FROM reading_sessions s WHERE s.profile_id=? AND s.ended_at IS NOT NULL AND date(s.started_at)=?`,LOCAL_PROFILE_ID,date);
+    FROM reading_sessions s WHERE s.profile_id=? AND s.ended_at IS NOT NULL AND date(s.started_at,'localtime')=?`,LOCAL_PROFILE_ID,date);
   return {date,sessions:row?.sessions ?? 0,pagesRead:row?.pagesRead ?? 0,durationMs:Math.round(row?.durationMs ?? 0)};
+}
+
+export async function getReadingGoals(database: SQLiteDatabase): Promise<ReadingGoals> {
+  const row = await database.getFirstAsync<ReadingGoals>(
+    'SELECT target_pages AS targetPages,target_minutes AS targetMinutes,updated_at AS updatedAt FROM reading_goals WHERE profile_id=?',
+    LOCAL_PROFILE_ID,
+  );
+  return row ?? { targetPages: 5, targetMinutes: 15 };
+}
+
+export async function saveReadingGoals(database: SQLiteDatabase, input: { targetPages: number; targetMinutes: number }): Promise<ReadingGoals> {
+  if (!Number.isInteger(input.targetPages) || input.targetPages < 1 || input.targetPages > 604) throw new RangeError('targetPages must be between 1 and 604.');
+  if (!Number.isInteger(input.targetMinutes) || input.targetMinutes < 1 || input.targetMinutes > 1440) throw new RangeError('targetMinutes must be between 1 and 1440.');
+  const updatedAt = new Date().toISOString();
+  await database.runAsync(`INSERT INTO reading_goals(profile_id,target_pages,target_minutes,updated_at) VALUES(?,?,?,?)
+    ON CONFLICT(profile_id) DO UPDATE SET target_pages=excluded.target_pages,target_minutes=excluded.target_minutes,updated_at=excluded.updated_at`,
+    LOCAL_PROFILE_ID,input.targetPages,input.targetMinutes,updatedAt);
+  return { ...input, updatedAt };
+}
+
+const dayNumber = (value: string) => Math.floor(Date.parse(`${value}T00:00:00Z`) / 86400000);
+export async function getReadingStreaks(database: SQLiteDatabase, today = getLocalDateString()): Promise<ReadingStreaks> {
+  const rows = await database.getAllAsync<{ day: string }>(`SELECT DISTINCT date(started_at,'localtime') AS day
+    FROM reading_sessions WHERE profile_id=? AND ended_at IS NOT NULL ORDER BY day DESC`,LOCAL_PROFILE_ID);
+  const days = rows.map((row) => row.day).filter(Boolean);
+  if (days.length === 0) return { currentStreak: 0, bestStreak: 0 };
+  let bestStreak = 1;
+  let run = 1;
+  for (let index = 1; index < days.length; index += 1) {
+    if (dayNumber(days[index - 1]) - dayNumber(days[index]) === 1) run += 1;
+    else run = 1;
+    bestStreak = Math.max(bestStreak, run);
+  }
+  const newest = dayNumber(days[0]);
+  const todayNumber = dayNumber(today);
+  let currentStreak = 0;
+  if (newest === todayNumber || newest === todayNumber - 1) {
+    currentStreak = 1;
+    for (let index = 1; index < days.length; index += 1) {
+      if (dayNumber(days[index - 1]) - dayNumber(days[index]) !== 1) break;
+      currentStreak += 1;
+    }
+  }
+  return { currentStreak, bestStreak };
+}
+
+export async function getDailyReadingOverview(database: SQLiteDatabase): Promise<DailyReadingOverview> {
+  const date = getLocalDateString();
+  const [stats, goals, streaks] = await Promise.all([
+    getDailyReadingStats(database, date),
+    getReadingGoals(database),
+    getReadingStreaks(database, date),
+  ]);
+  return {
+    ...stats, ...goals, ...streaks,
+    pagesProgress: Math.min(100, Math.round((stats.pagesRead / goals.targetPages) * 100)),
+    minutesProgress: Math.min(100, Math.round((stats.durationMs / 60000 / goals.targetMinutes) * 100)),
+  };
 }
